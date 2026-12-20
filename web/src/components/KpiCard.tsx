@@ -8,27 +8,27 @@ interface KpiCardProps {
 }
 
 const VALUE_TONES: Record<NonNullable<KpiCardProps["tone"]>, string> = {
-  default: "text-[#0F172A]",
-  danger: "text-[#991B1B]",
-  warning: "text-[#92400E]",
-  success: "text-[#065F46]",
-  accent: "text-[#1E3A8A]",
+  default: "text-[#F8FAFC]",
+  danger: "text-red-400",
+  warning: "text-amber-400",
+  success: "text-emerald-400",
+  accent: "text-blue-400",
 };
 
 const TINTED_CARD_CLASSES: Record<NonNullable<KpiCardProps["tone"]>, string> = {
-  default: "border-[#E2E8F0] bg-white",
-  danger: "border-[#FECACA] bg-[#FEF2F2]/70",
-  warning: "border-[#FDE68A] bg-[#FFFBEB]/70",
-  success: "border-[#A7F3D0] bg-[#ECFDF5]/60",
-  accent: "border-[#BFDBFE] bg-[#EFF6FF]/60",
+  default: "border-white/[0.08] bg-[#0B0F19]",
+  danger: "border-red-500/25 bg-red-500/[0.07]",
+  warning: "border-amber-500/25 bg-amber-500/[0.07]",
+  success: "border-emerald-500/25 bg-emerald-500/[0.07]",
+  accent: "border-blue-500/25 bg-blue-500/[0.07]",
 };
 
 const TINTED_LABEL_CLASSES: Record<NonNullable<KpiCardProps["tone"]>, string> = {
-  default: "text-[#64748B]",
-  danger: "text-[#991B1B]",
-  warning: "text-[#92400E]",
-  success: "text-[#065F46]",
-  accent: "text-[#1E3A8A]",
+  default: "text-slate-300",
+  danger: "text-red-300",
+  warning: "text-amber-300",
+  success: "text-emerald-300",
+  accent: "text-blue-300",
 };
 
 export const KpiCard: React.FC<KpiCardProps> = ({
@@ -37,16 +37,18 @@ export const KpiCard: React.FC<KpiCardProps> = ({
   tone = "default",
   tinted = false,
 }) => {
-  const cardClasses = tinted ? TINTED_CARD_CLASSES[tone] : "border-[#E2E8F0] bg-white";
-  const labelClasses = tinted ? TINTED_LABEL_CLASSES[tone] : "text-[#64748B]";
+  const cardClasses = tinted
+    ? TINTED_CARD_CLASSES[tone]
+    : "border-white/[0.08] bg-[#0B0F19]";
+  const labelClasses = tinted ? TINTED_LABEL_CLASSES[tone] : "text-slate-300";
 
   return (
-    <div className={`rounded-lg border px-4 py-3 text-left ${cardClasses}`}>
-      <div className={`text-[11px] font-semibold uppercase tracking-wider ${labelClasses}`}>
+    <div className={`rounded-xl border px-4 py-3.5 text-left ${cardClasses}`}>
+      <div className={`text-xs font-semibold uppercase tracking-wider ${labelClasses}`}>
         {label}
       </div>
       <div
-        className={`mt-1 font-display text-2xl font-bold tabular-nums ${VALUE_TONES[tone]}`}
+        className={`mt-1.5 font-display text-2xl font-bold tabular-nums ${VALUE_TONES[tone]}`}
       >
         {value}
       </div>

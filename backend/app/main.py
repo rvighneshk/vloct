@@ -18,7 +18,8 @@ from app.api.v1.reports import router as reports_router
 from app.api.v1.scans import router as scans_router
 from app.api.v1.scopes import router as scopes_router
 from app.config import get_settings
-from app.db.session import dispose_engine, get_engine
+from app.db.session import dispose_engine, get_engine, session_scope
+from app.services.catalog_seed import seed_check_catalog
 
 MAX_INTERNAL_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB
 
@@ -80,6 +81,9 @@ class InternalBodySizeLimitMiddleware:
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # Validate runtime settings at startup (refuses DATABASE_OWNER_URL)
     get_settings()
+    # Ensure Malaysian regulatory check_catalog is idempotently seeded on startup
+    async with session_scope() as session:
+        await seed_check_catalog(session)
     yield
     await dispose_engine()
 

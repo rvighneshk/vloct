@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from app.db.models import AiAssetRegister, Tenant, User
 from app.db.session import dispose_engine, session_scope, set_auth_lookup_context, set_tenant_context
 from app.security.auth import hash_password
+from app.services.catalog_seed import seed_check_catalog
 
 DEMO_TENANTS = [
     {
@@ -90,6 +91,9 @@ DEMO_ALPHA_AI_ASSETS = [
 
 
 async def seed_demo_data() -> None:
+    async with session_scope() as session:
+        catalog_result = await seed_check_catalog(session)
+
     alpha_tenant_id: uuid.UUID | None = None
     async with session_scope() as session:
         await set_auth_lookup_context(session, True)
@@ -166,7 +170,9 @@ async def seed_demo_data() -> None:
             await session.flush()
 
     print(
-        "[seed_demo] Seeded Tenant Alpha (with 2 declared AI assets) and Tenant Beta idempotently via strata_app"
+        "[seed_demo] Seeded Tenant Alpha (with 2 declared AI assets), Tenant Beta, and "
+        f"check_catalog ({catalog_result['catalog_version']}, {catalog_result['checks_upserted']} checks) "
+        "idempotently via strata_app"
     )
 
 

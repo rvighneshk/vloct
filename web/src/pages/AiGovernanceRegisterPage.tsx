@@ -25,9 +25,9 @@ interface AiGovernanceRegisterPageProps {
 }
 
 const GOV_STATUS_BADGE: Record<AiAssetItem["governance_status"], string> = {
-  registered: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]",
-  pending_review: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
-  unverified: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
+  registered: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
+  pending_review: "bg-amber-500/15 text-amber-300 border-amber-500/25",
+  unverified: "bg-amber-500/15 text-amber-300 border-amber-500/25",
 };
 
 type OpenPanel = "none" | "register" | "csv";
@@ -153,10 +153,10 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
       {/* Header Row with Action Toggles */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-bold text-[#0F172A]">
+          <h1 className="font-display text-xl font-bold text-[#F8FAFC]">
             Hybrid AI Asset Governance Register
           </h1>
-          <p className="mt-0.5 text-[13px] text-[#475569]">
+          <p className="mt-1 text-sm leading-relaxed text-slate-300">
             Unifies externally auto-discovered Shadow AI endpoints with declared internal and SaaS
             AI inventory.
           </p>
@@ -171,9 +171,9 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 onClick={() => togglePanel("register")}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                   openPanel === "register"
-                    ? "border border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A]"
-                    : "border border-[#1E3A8A] bg-[#1E3A8A] text-white hover:bg-[#1E40AF]"
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    ? "border border-blue-500/40 bg-blue-500/15 text-blue-400"
+                    : "border border-blue-600 bg-blue-600 text-white hover:bg-blue-500"
+                } disabled:opacity-45 disabled:cursor-not-allowed`}
               >
                 + Register AI Asset
               </button>
@@ -184,9 +184,9 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 onClick={() => togglePanel("csv")}
                 className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
                   openPanel === "csv"
-                    ? "border-[#1E3A8A] bg-[#EFF6FF] text-[#1E3A8A]"
-                    : "border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#F1F5F9]"
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    ? "border-blue-500/40 bg-blue-500/15 text-blue-400"
+                    : "border-white/[0.1] bg-[#111827] text-[#E2E8F0] hover:bg-white/[0.06]"
+                } disabled:opacity-45 disabled:cursor-not-allowed`}
               >
                 Import CSV
               </button>
@@ -195,7 +195,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
           <button
             type="button"
             onClick={() => void refresh()}
-            className="rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] transition"
+            className="rounded-md border border-white/[0.1] bg-[#111827] px-3 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-white/[0.06] transition"
           >
             Refresh Register
           </button>
@@ -223,12 +223,12 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
       )}
 
       {message && (
-        <div className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs text-[#065F46]">
+        <div className="rounded-md border border-emerald-500/25 bg-emerald-500/15 px-3.5 py-2 text-xs text-emerald-300">
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs text-[#991B1B]">
+        <div className="rounded-md border border-red-500/25 bg-red-500/15 px-3.5 py-2 text-xs text-red-400">
           {error}
         </div>
       )}
@@ -237,21 +237,21 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
       {isAdmin && !IS_STATIC_DEMO && openPanel === "register" && (
         <form
           onSubmit={handleCreate}
-          className="rounded-lg border border-[#CBD5E1] bg-white p-5 space-y-4"
+          className="rounded-xl border border-white/[0.1] bg-[#0B0F19] p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
             <div>
-              <h2 className="font-display text-sm font-bold text-[#0F172A]">
+              <h2 className="font-display text-sm font-bold text-[#F8FAFC]">
                 Register SaaS or Internal AI Service
               </h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#94A3B8]">
                 Record organizational ownership, hosting boundary, and PDPA/governance context.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setOpenPanel("none")}
-              className="rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#475569] hover:bg-[#F1F5F9]"
+              className="rounded-md border border-white/[0.1] bg-[#111827] px-2.5 py-1 text-xs font-medium text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]"
             >
               Close
             </button>
@@ -261,7 +261,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
             <div>
               <label
                 htmlFor="ai-service-name"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Service Name
               </label>
@@ -271,14 +271,14 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
                 placeholder="e.g. Microsoft 365 Copilot / Internal vLLM"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm text-[#F8FAFC] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ai-service-type"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Service Type
               </label>
@@ -288,7 +288,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 onChange={(e) =>
                   setServiceType(e.target.value as AiAssetItem["service_type"])
                 }
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.1] bg-[#111827] px-3 py-1.5 text-xs text-[#F8FAFC] focus:border-blue-500 focus:outline-none"
               >
                 <option value="saas_llm">SaaS LLM</option>
                 <option value="inference">Inference</option>
@@ -301,7 +301,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
             <div>
               <label
                 htmlFor="ai-business-owner"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Business Owner
               </label>
@@ -310,14 +310,14 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 value={businessOwner}
                 onChange={(e) => setBusinessOwner(e.target.value)}
                 placeholder="e.g. Corporate Operations"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm text-[#F8FAFC] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ai-technical-owner"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Technical Owner
               </label>
@@ -326,14 +326,14 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 value={technicalOwner}
                 onChange={(e) => setTechnicalOwner(e.target.value)}
                 placeholder="e.g. Enterprise IT Platform"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm text-[#F8FAFC] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ai-hosting-location"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Hosting Location
               </label>
@@ -342,14 +342,14 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 value={hostingLocation}
                 onChange={(e) => setHostingLocation(e.target.value)}
                 placeholder="e.g. Malaysia Sovereign Cloud"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm text-[#F8FAFC] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ai-governance-status"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Governance Status
               </label>
@@ -359,7 +359,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 onChange={(e) =>
                   setGovernanceStatus(e.target.value as AiAssetItem["governance_status"])
                 }
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.1] bg-[#111827] px-3 py-1.5 text-xs text-[#F8FAFC] focus:border-blue-500 focus:outline-none"
               >
                 <option value="pending_review">Pending Review</option>
                 <option value="registered">Registered</option>
@@ -370,7 +370,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
             <div>
               <label
                 htmlFor="ai-endpoint-url"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Endpoint URL
               </label>
@@ -379,14 +379,14 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 value={externalEndpoint}
                 onChange={(e) => setExternalEndpoint(e.target.value)}
                 placeholder="https://... (optional)"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-mono text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm font-mono text-[#F8FAFC] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ai-data-classification"
-                className="block text-xs font-medium text-[#334155] mb-1"
+                className="block text-xs font-medium text-[#94A3B8] mb-1"
               >
                 Data Classification
               </label>
@@ -394,7 +394,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 id="ai-data-classification"
                 value={dataClassification}
                 onChange={(e) => setDataClassification(e.target.value)}
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+                className="w-full rounded-md border border-white/[0.1] bg-[#111827] px-3 py-1.5 text-xs text-[#F8FAFC] focus:border-blue-500 focus:outline-none"
               >
                 <option value="public">Public</option>
                 <option value="internal">Internal</option>
@@ -408,7 +408,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
           <div>
             <label
               htmlFor="ai-use-case"
-              className="block text-xs font-medium text-[#334155] mb-1"
+              className="block text-xs font-medium text-[#94A3B8] mb-1"
             >
               Approved Use Case &amp; Notes
             </label>
@@ -417,7 +417,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
               value={approvedUseCase}
               onChange={(e) => setApprovedUseCase(e.target.value)}
               placeholder="Document approved scope, PDPA controls, and DPO notes"
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
+              className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm text-[#F8FAFC] placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
@@ -425,13 +425,13 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
             <button
               type="button"
               onClick={() => setOpenPanel("none")}
-              className="rounded-md border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-[#F1F5F9]"
+              className="rounded-md border border-white/[0.1] bg-[#111827] px-3.5 py-1.5 text-xs font-medium text-[#94A3B8] hover:bg-white/[0.06]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] transition"
+              className="rounded-md bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition"
             >
               Add AI Asset
             </button>
@@ -443,27 +443,27 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
       {isAdmin && !IS_STATIC_DEMO && openPanel === "csv" && (
         <form
           onSubmit={handleCsvImport}
-          className="rounded-lg border border-[#CBD5E1] bg-white p-5 space-y-4"
+          className="rounded-xl border border-white/[0.1] bg-[#0B0F19] p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
             <div>
-              <h2 className="font-display text-sm font-bold text-[#0F172A]">Bulk CSV Import</h2>
-              <p className="text-xs text-[#64748B]">
+              <h2 className="font-display text-sm font-bold text-[#F8FAFC]">Bulk CSV Import</h2>
+              <p className="text-xs text-[#94A3B8]">
                 Formula-injection safe import for declared SaaS and internal AI services.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setOpenPanel("none")}
-              className="rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#475569] hover:bg-[#F1F5F9]"
+              className="rounded-md border border-white/[0.1] bg-[#111827] px-2.5 py-1 text-xs font-medium text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]"
             >
               Close
             </button>
           </div>
 
-          <p className="text-xs text-[#475569] leading-relaxed">
+          <p className="text-xs text-slate-300 leading-relaxed">
             Expected columns:{" "}
-            <code className="font-mono text-[11px] text-[#0F172A]">
+            <code className="font-mono text-xs text-[#E2E8F0]">
               service_name, service_type, business_owner, technical_owner, hosting_location,
               data_classification, approved_use_case, governance_status
             </code>
@@ -472,7 +472,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
           <div>
             <label
               htmlFor="ai-csv-upload"
-              className="block text-xs font-medium text-[#334155] mb-1.5"
+              className="block text-xs font-medium text-[#94A3B8] mb-1.5"
             >
               CSV Inventory File
             </label>
@@ -486,16 +486,16 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
             />
             <label
               htmlFor="ai-csv-upload"
-              className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-6 text-center cursor-pointer hover:border-[#1E3A8A] hover:bg-[#EFF6FF]/40 transition"
+              className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-white/[0.12] bg-[#111827]/60 px-4 py-6 text-center cursor-pointer hover:border-blue-500/60 hover:bg-blue-500/[0.06] transition"
             >
-              <span className="rounded-md border border-[#CBD5E1] bg-white px-3 py-1 text-xs font-semibold text-[#1E3A8A]">
+              <span className="rounded-md border border-white/[0.12] bg-[#0B0F19] px-3 py-1 text-xs font-semibold text-blue-400">
                 {csvFile ? "Change CSV File" : "Select CSV File"}
               </span>
-              <span className="mt-2 text-xs text-[#475569]">
+              <span className="mt-2 text-xs text-[#94A3B8]">
                 {csvFile ? (
                   <>
                     Selected:{" "}
-                    <strong className="font-mono text-[#0F172A]">{csvFile.name}</strong> (
+                    <strong className="font-mono text-[#F8FAFC]">{csvFile.name}</strong> (
                     {(csvFile.size / 1024).toFixed(1)} KB)
                   </>
                 ) : (
@@ -509,14 +509,14 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
             <button
               type="button"
               onClick={() => setOpenPanel("none")}
-              className="rounded-md border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-xs font-medium text-[#475569] hover:bg-[#F1F5F9]"
+              className="rounded-md border border-white/[0.1] bg-[#111827] px-3.5 py-1.5 text-xs font-medium text-[#94A3B8] hover:bg-white/[0.06]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!csvFile}
-              className="rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-40 transition"
+              className="rounded-md bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-40 transition"
             >
               Upload &amp; Import CSV
             </button>
@@ -525,82 +525,82 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
       )}
 
       {/* Inventory-First AI Register Table Directly Below KPI Strip */}
-      <div className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
-        <div className="border-b border-[#E2E8F0] px-5 py-3 flex items-center justify-between">
-          <h2 className="font-display text-sm font-bold text-[#0F172A]">
+      <div className="rounded-xl border border-white/[0.08] bg-[#0B0F19] overflow-hidden">
+        <div className="border-b border-white/[0.08] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-bold text-[#F8FAFC]">
             Registered &amp; Auto-Discovered AI Inventory{" "}
-            <span className="tabular-nums text-[#64748B] font-semibold">
+            <span className="tabular-nums text-slate-400 font-semibold">
               ({data?.items.length || 0})
             </span>
           </h2>
           {IS_STATIC_DEMO && (
-            <span className="text-[11px] text-[#64748B]">
+            <span className="text-xs text-slate-400">
               Status changes are interactive in-memory during preview
             </span>
           )}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#111827] border-b border-white/[0.08] text-xs font-semibold uppercase tracking-wider text-slate-300">
               <tr>
-                <th className="px-4 py-2.5">Service</th>
-                <th className="px-4 py-2.5">Type / Source</th>
-                <th className="px-4 py-2.5">Owners</th>
-                <th className="px-4 py-2.5">Location &amp; Data</th>
-                <th className="px-4 py-2.5">Governance Status</th>
-                {isAdmin && <th className="px-4 py-2.5 text-right">Actions</th>}
+                <th className="px-4 py-3">Service</th>
+                <th className="px-4 py-3">Type / Source</th>
+                <th className="px-4 py-3">Owners</th>
+                <th className="px-4 py-3">Location &amp; Data</th>
+                <th className="px-4 py-3">Governance Status</th>
+                {isAdmin && <th className="px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-[#0F172A]">
+            <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
               {(data?.items || []).map((item) => (
-                <tr key={item.id} className="hover:bg-[#F8FAFC]">
-                  <td className="px-4 py-2.5 align-top">
-                    <div className="font-semibold text-[#0F172A]">{item.service_name}</div>
+                <tr key={item.id} className="hover:bg-[#111827]/70 transition">
+                  <td className="px-4 py-3 align-top">
+                    <div className="font-semibold text-[#F8FAFC]">{item.service_name}</div>
                     {item.external_endpoint && (
-                      <div className="font-mono text-[11px] text-[#64748B] break-words">
+                      <div className="mt-0.5 font-mono text-xs text-slate-400 break-words">
                         {item.external_endpoint}
                       </div>
                     )}
                     {item.approved_use_case && (
-                      <div className="mt-0.5 text-[11px] text-[#475569] leading-snug max-w-md">
+                      <div className="mt-1 text-xs text-slate-300 leading-relaxed max-w-md">
                         {item.approved_use_case}
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 align-top text-xs">
-                    <div className="font-medium text-[#0F172A]" title={item.service_type}>
+                  <td className="px-4 py-3 align-top text-xs">
+                    <div className="font-medium text-[#E2E8F0]" title={item.service_type}>
                       {formatServiceType(item.service_type)}
                     </div>
                     <span
                       title={item.discovery_source}
-                      className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                      className={`mt-1.5 inline-block rounded border px-2 py-0.5 text-[11px] font-semibold ${
                         item.discovery_source === "nuclei_auto"
-                          ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-                          : "border-[#CBD5E1] bg-[#F1F5F9] text-[#334155]"
+                          ? "border-red-500/25 bg-red-500/15 text-red-400"
+                          : "border-white/10 bg-slate-500/15 text-slate-200"
                       }`}
                     >
                       {formatDiscoverySource(item.discovery_source)}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 align-top text-xs">
-                    <div className="text-[#0F172A]">
-                      <span className="text-[#64748B]">B:</span>{" "}
+                  <td className="px-4 py-3 align-top text-xs space-y-0.5">
+                    <div className="text-[#E2E8F0]">
+                      <span className="text-slate-400">B:</span>{" "}
                       {item.business_owner || "Unassigned"}
                     </div>
-                    <div className="text-[#475569]">
-                      <span className="text-[#64748B]">T:</span>{" "}
+                    <div className="text-slate-300">
+                      <span className="text-slate-400">T:</span>{" "}
                       {item.technical_owner || "Unassigned"}
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 align-top text-xs">
-                    <div className="text-[#0F172A]" title={item.hosting_location}>
+                  <td className="px-4 py-3 align-top text-xs space-y-0.5">
+                    <div className="text-[#E2E8F0]" title={item.hosting_location}>
                       {formatHostingLocation(item.hosting_location)}
                     </div>
-                    <div className="text-[#64748B]" title={item.data_classification}>
+                    <div className="text-slate-400" title={item.data_classification}>
                       {formatDataClassification(item.data_classification)}
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 align-top">
+                  <td className="px-4 py-3 align-top">
                     {canEditStatus ? (
                       <select
                         aria-label={`Governance status for ${item.service_name}`}
@@ -611,7 +611,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                             e.target.value as AiAssetItem["governance_status"]
                           )
                         }
-                        className={`rounded-md border px-2 py-1 text-xs font-semibold focus:outline-none ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-semibold focus:outline-none ${
                           GOV_STATUS_BADGE[item.governance_status]
                         }`}
                       >
@@ -622,7 +622,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                     ) : (
                       <span
                         title={item.governance_status}
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${
                           GOV_STATUS_BADGE[item.governance_status]
                         }`}
                       >
@@ -631,13 +631,13 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                     )}
                   </td>
                   {isAdmin && (
-                    <td className="px-4 py-2.5 align-top text-right">
+                    <td className="px-4 py-3 align-top text-right">
                       <button
                         type="button"
                         disabled={IS_STATIC_DEMO}
                         title={IS_STATIC_DEMO ? STATIC_DEMO_TOOLTIP : "Delete AI register entry"}
                         onClick={() => void handleDelete(item.id)}
-                        className="rounded border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="rounded border border-red-500/25 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition"
                       >
                         Delete
                       </button>
@@ -649,7 +649,7 @@ export const AiGovernanceRegisterPage: React.FC<AiGovernanceRegisterPageProps> =
                 <tr>
                   <td
                     colSpan={isAdmin ? 6 : 5}
-                    className="px-4 py-6 text-center text-xs text-[#64748B]"
+                    className="px-4 py-6 text-center text-sm text-slate-400"
                   >
                     No AI assets recorded yet. Run a scan against demo-shadow-ai or click + Register
                     AI Asset above.

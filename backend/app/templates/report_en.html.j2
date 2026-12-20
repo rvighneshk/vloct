@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VLOCT — Sovereign Cybersecurity &amp; AI Governance Platform (Malaysia v1.0) — {{ report.provenance.tenant_name }} ({{ report.provenance.scan_id }})</title>
+  <title>VLOCT: Sovereign Cybersecurity &amp; AI Governance Platform (Malaysia v1.0) | {{ report.provenance.tenant_name }} ({{ report.provenance.scan_id }})</title>
   <style>
     :root {
       --canvas: #f8fafc;
@@ -94,6 +94,7 @@
       color: var(--info-fg);
       text-transform: uppercase;
       letter-spacing: 0.03em;
+      white-space: nowrap;
     }
     .pill-critical { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
     .pill-high { background: var(--high-bg); color: var(--high-fg); border-color: var(--high-bd); }
@@ -144,7 +145,7 @@
       font-size: 12px;
       font-weight: 600;
       color: var(--ink);
-      word-break: break-word;
+      overflow-wrap: normal;
       font-variant-numeric: tabular-nums;
     }
 
@@ -184,7 +185,8 @@
       padding: 7px 9px;
       text-align: left;
       vertical-align: top;
-      word-break: break-word;
+      overflow-wrap: normal;
+      word-break: normal;
     }
     th {
       background: var(--surface-muted);
@@ -194,8 +196,16 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
+    .col-nowrap {
+      white-space: nowrap;
+    }
+    .break-token {
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
     .num-cell {
       text-align: right;
+      white-space: nowrap;
       font-variant-numeric: tabular-nums;
       font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11px;
@@ -273,6 +283,10 @@
       @page { size: A4; margin: 14mm; }
       body { padding: 0; background: #ffffff; font-size: 11px; }
       .container { max-width: 100%; border: none; border-radius: 0; padding: 0; }
+      table { font-size: 10px; }
+      th, td { padding: 5px 6px; }
+      th { font-size: 9.5px; }
+      .pill { font-size: 9.5px; padding: 1px 6px; }
       .finding-card, .section-break, tr { break-inside: avoid; page-break-inside: avoid; }
       h2 { break-after: avoid; page-break-after: avoid; }
     }
@@ -285,7 +299,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-mark">VLOCT</div>
-        <h1>VLOCT &mdash; Sovereign Cybersecurity &amp; AI Governance Platform (Malaysia v1.0)</h1>
+        <h1>VLOCT: Sovereign Cybersecurity &amp; AI Governance Platform (Malaysia v1.0)</h1>
         <div class="subtitle">
           Evidence-Grounded Cybersecurity &amp; AI Governance Audit Pack (EN)
         </div>
@@ -305,11 +319,11 @@
       </div>
       <div class="meta-card">
         <div class="meta-label">Scan ID &amp; Status</div>
-        <div class="meta-value"><code>{{ report.provenance.scan_id }}</code> &mdash; <span title="{{ report.provenance.scan_status }}">{{ report.provenance.scan_status | human_label('status') }}</span></div>
+        <div class="meta-value"><code class="break-token">{{ report.provenance.scan_id }}</code> | <span title="{{ report.provenance.scan_status }}">{{ report.provenance.scan_status | human_label('status') }}</span></div>
       </div>
       <div class="meta-card">
         <div class="meta-label">Enrichment As Of (KEV / EPSS)</div>
-        <div class="meta-value tabular">{{ report.provenance.enrichment_as_of | format_utc('Not populated') }}</div>
+        <div class="meta-value tabular">{{ report.provenance.enrichment_as_of | format_enrichment_as_of }}</div>
       </div>
       <div class="meta-card">
         <div class="meta-label">Regulatory Catalog Version</div>
@@ -393,9 +407,9 @@
             <div>
               <strong style="font-family: 'Manrope', 'Inter', sans-serif; font-size: 13.5px;">{{ f.title }}</strong><br />
               <span class="subtitle">
-                Finding ID: <code>{{ f.finding_id }}</code> |
-                Check: <code>{{ f.tier_1_technical_evidence.check_id }}</code> |
-                Target: <code>{{ f.tier_1_technical_evidence.target }}{{ f.tier_1_technical_evidence.normalized_endpoint }}</code>
+                Finding ID: <code class="break-token">{{ f.finding_id }}</code> |
+                Check: <code class="break-token">{{ f.tier_1_technical_evidence.check_id }}</code> |
+                Target: <code class="break-token">{{ f.tier_1_technical_evidence.target }}{{ f.tier_1_technical_evidence.normalized_endpoint }}</code>
               </span>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:5px;">
@@ -411,7 +425,7 @@
           </div>
 
           <div class="tier-block">
-            <div class="tier-title">Tier 1 — Technical Evidence (Observed)</div>
+            <div class="tier-title">Tier 1: Technical Evidence (Observed)</div>
             <div class="tabular">
               <strong>Severity Source:</strong> {{ f.tier_1_technical_evidence.severity_source | human_label('severity_source') }}
               (original: {{ f.tier_1_technical_evidence.severity_original | upper }}) |
@@ -435,12 +449,12 @@
 
           <div class="tier-block">
             <div class="tier-title">
-              Tier 2 — Security Interpretation (Source: <span title="{{ f.tier_2_security_interpretation.source }}">{{ f.tier_2_security_interpretation.source | human_label('tier2_source') }}</span>)
+              Tier 2: Security Interpretation (Source: <span title="{{ f.tier_2_security_interpretation.source }}">{{ f.tier_2_security_interpretation.source | human_label('tier2_source') }}</span>)
               <span class="pill pill-label {{ 'pill-llm' if f.tier_2_security_interpretation.source == 'llm_validated' else '' }}" style="margin-left: 6px;">{{ f.tier_2_security_interpretation.provenance_badge }}</span>
             </div>
             {% if f.tier_2_security_interpretation.llm_provenance %}
               <div class="subtitle tabular" style="margin-bottom: 4px;">
-                Validated LLM Slot &mdash; Provider / Model:
+                Validated LLM Slot | Provider / Model:
                 <code>{{ f.tier_2_security_interpretation.llm_provenance.provider_mode }} / {{ f.tier_2_security_interpretation.llm_provenance.model_name }}</code> |
                 Validated At: <code>{{ f.tier_2_security_interpretation.llm_provenance.validated_at | format_utc('N/A') }}</code>
               </div>
@@ -450,7 +464,7 @@
           </div>
 
           <div class="tier-block">
-            <div class="tier-title">Tier 3 — Governance Implication &amp; Malaysian Regulatory References</div>
+            <div class="tier-title">Tier 3: Governance Implication &amp; Malaysian Regulatory References</div>
             <p style="margin: 4px 0 8px 0;">{{ f.tier_3_governance_implication.summary | normalize_cwe_text }}</p>
 
             {% if f.tier_3_governance_implication.regulatory_mappings.existing_law %}
@@ -458,7 +472,7 @@
               <ul class="mapping-list">
                 {% for m in f.tier_3_governance_implication.regulatory_mappings.existing_law %}
                   <li>
-                    <strong>{{ m.framework_name }}</strong> &mdash; <code>{{ m.provision_code }}</code>
+                    <strong>{{ m.framework_name }}</strong>: <code>{{ m.provision_code }}</code>
                     (Effective: {{ m.effective_date or "N/A" }}, Mapping: {{ m.mapping_version }}): {{ m.rationale }}
                   </li>
                 {% endfor %}
@@ -470,7 +484,7 @@
               <ul class="mapping-list">
                 {% for m in f.tier_3_governance_implication.regulatory_mappings.published_policy %}
                   <li>
-                    <strong>{{ m.framework_name }}</strong> &mdash; <code>{{ m.provision_code }}</code>
+                    <strong>{{ m.framework_name }}</strong>: <code>{{ m.provision_code }}</code>
                     (Effective: {{ m.effective_date or "N/A" }}, Mapping: {{ m.mapping_version }}): {{ m.rationale }}
                   </li>
                 {% endfor %}
@@ -482,7 +496,7 @@
               <ul class="mapping-list">
                 {% for m in f.tier_3_governance_implication.regulatory_mappings.proposed_legislation %}
                   <li>
-                    <strong>{{ m.framework_name }}</strong> &mdash; <code>{{ m.provision_code }}</code>
+                    <strong>{{ m.framework_name }}</strong>: <code>{{ m.provision_code }}</code>
                     (Status: Proposed / Not Yet Enacted, Mapping: {{ m.mapping_version }}): {{ m.rationale }}
                   </li>
                 {% endfor %}
@@ -491,7 +505,7 @@
           </div>
 
           <div class="tier-block tier-4-box">
-            <div class="tier-title">Tier 4 — Compliance Conclusion (Human Sign-Off Required)</div>
+            <div class="tier-title">Tier 4: Compliance Conclusion (Human Sign-Off Required)</div>
             <div>
               <strong>Human Review Status:</strong> <span class="pill pill-label" title="{{ f.tier_4_compliance_conclusion.human_review_status }}">{{ f.tier_4_compliance_conclusion.human_review_status | human_label('review_status') }}</span>
             </div>
@@ -519,24 +533,24 @@
       <table>
         <thead>
           <tr>
-            <th>Service Name</th>
-            <th>Type</th>
-            <th>Discovery Source</th>
-            <th>Governance Status</th>
-            <th>Endpoint / Location</th>
-            <th>Business / Technical Owner</th>
-            <th>Data Classification &amp; Use Case</th>
+            <th style="width:16%;">Service Name</th>
+            <th class="col-nowrap" style="width:9%;">Type</th>
+            <th style="width:13%;">Discovery Source</th>
+            <th class="col-nowrap" style="width:12%;">Governance Status</th>
+            <th style="width:18%;">Endpoint / Location</th>
+            <th style="width:12%;">Business / Technical Owner</th>
+            <th style="width:20%;">Data Classification &amp; Use Case</th>
           </tr>
         </thead>
         <tbody>
           {% for ai in report.ai_asset_register.items %}
             <tr>
               <td><strong>{{ ai.service_name }}</strong></td>
-              <td title="{{ ai.service_type }}">{{ ai.service_type | human_label('service_type') }}</td>
+              <td class="col-nowrap" title="{{ ai.service_type }}">{{ ai.service_type | human_label('service_type') }}</td>
               <td title="{{ ai.discovery_source }}">{{ ai.discovery_source | human_label('discovery_source') }}</td>
-              <td><span class="pill pill-label pill-{{ ai.governance_status }}" title="{{ ai.governance_status }}">{{ ai.governance_status | human_label('governance_status') }}</span></td>
-              <td>
-                <code>{{ ai.external_endpoint or "Internal / SaaS" }}</code><br />
+              <td class="col-nowrap"><span class="pill pill-label pill-{{ ai.governance_status }}" title="{{ ai.governance_status }}">{{ ai.governance_status | human_label('governance_status') }}</span></td>
+              <td class="break-token">
+                <code class="break-token">{{ ai.external_endpoint or "Internal / SaaS" }}</code><br />
                 <span class="subtitle" title="{{ ai.hosting_location }}">Hosting: {{ ai.hosting_location | human_label('hosting_location') }}</span>
               </td>
               <td>
@@ -562,20 +576,20 @@
     <table>
       <thead>
         <tr>
-          <th>Tool</th>
-          <th>Version</th>
-          <th style="text-align:right;">Exit</th>
-          <th style="text-align:right;">Attempted</th>
-          <th style="text-align:right;">Skipped</th>
-          <th style="text-align:right;">Checks</th>
-          <th style="text-align:right;">Duration</th>
+          <th class="col-nowrap">Tool</th>
+          <th class="col-nowrap">Version</th>
+          <th class="col-nowrap" style="text-align:right;">Exit</th>
+          <th class="col-nowrap" style="text-align:right;">Attempted</th>
+          <th class="col-nowrap" style="text-align:right;">Skipped</th>
+          <th class="col-nowrap" style="text-align:right;">Checks</th>
+          <th class="col-nowrap" style="text-align:right;">Duration</th>
         </tr>
       </thead>
       <tbody>
         {% for tr in report.coverage_and_not_assessed.tool_runs %}
           <tr>
-            <td><strong>{{ tr.tool_name }}</strong></td>
-            <td><code>{{ tr.tool_version }}</code></td>
+            <td class="col-nowrap"><strong>{{ tr.tool_name }}</strong></td>
+            <td class="col-nowrap"><code>{{ tr.tool_version }}</code></td>
             <td class="num-cell">{{ tr.exit_status }}</td>
             <td class="num-cell">{{ tr.targets_attempted_count }}</td>
             <td class="num-cell">{{ tr.targets_skipped_count }}</td>
@@ -593,18 +607,18 @@
       <table>
         <thead>
           <tr>
-            <th>Tool</th>
-            <th>Target</th>
-            <th>Skip Reason</th>
-            <th>Auditor Explanation &amp; Detail</th>
+            <th class="col-nowrap" style="width:11%;">Tool</th>
+            <th style="width:21%;">Target</th>
+            <th style="width:24%;">Skip Reason</th>
+            <th style="width:44%;">Auditor Explanation &amp; Detail</th>
           </tr>
         </thead>
         <tbody>
           {% for item in report.coverage_and_not_assessed.not_assessed_items %}
             <tr>
-              <td><strong>{{ item.tool_name }}</strong></td>
-              <td><code>{{ item.target }}</code></td>
-              <td><span title="{{ item.reason }}"><strong>{{ item.reason | human_label('skip_reason') }}</strong></span><br /><code class="subtitle">{{ item.reason }}</code></td>
+              <td class="col-nowrap"><strong>{{ item.tool_name }}</strong></td>
+              <td class="break-token"><code class="break-token">{{ item.target }}</code></td>
+              <td><span title="{{ item.reason }}"><strong>{{ item.reason | human_label('skip_reason') }}</strong></span><br /><code class="subtitle break-token">{{ item.reason }}</code></td>
               <td>
                 {{ item.reason_explanation }}
                 {% if item.detail %}
@@ -633,20 +647,20 @@
     <table>
       <thead>
         <tr>
-          <th>Statute</th>
-          <th>Effective Date</th>
-          <th style="text-align:right;">Linked Findings</th>
-          <th>Referenced Provisions</th>
-          <th>Scope &amp; Framing Notes</th>
+          <th style="width:22%;">Statute</th>
+          <th class="col-nowrap" style="width:11%;">Effective Date</th>
+          <th class="col-nowrap" style="width:11%; text-align:right;">Linked Findings</th>
+          <th style="width:22%;">Referenced Provisions</th>
+          <th style="width:34%;">Scope &amp; Framing Notes</th>
         </tr>
       </thead>
       <tbody>
         {% for fw in report.regulatory_index.existing_law %}
           <tr>
             <td><strong>{{ fw.framework_name }}</strong></td>
-            <td class="tabular">{{ fw.effective_date or "N/A" }}</td>
+            <td class="tabular col-nowrap">{{ fw.effective_date or "N/A" }}</td>
             <td class="num-cell">{{ fw.referenced_finding_count }}</td>
-            <td><code>{{ fw.referenced_provisions | join(", ") if fw.referenced_provisions else "None in this scan" }}</code></td>
+            <td class="break-token"><code class="break-token">{{ fw.referenced_provisions | join(", ") if fw.referenced_provisions else "None in this scan" }}</code></td>
             <td>{{ fw.notes }}</td>
           </tr>
         {% endfor %}
@@ -657,44 +671,44 @@
     <table>
       <thead>
         <tr>
-          <th>Policy / Governance Code</th>
-          <th>Effective Date</th>
-          <th style="text-align:right;">Linked Findings</th>
-          <th>Referenced Provisions</th>
-          <th>Scope &amp; Framing Notes</th>
+          <th style="width:22%;">Policy / Governance Code</th>
+          <th class="col-nowrap" style="width:11%;">Effective Date</th>
+          <th class="col-nowrap" style="width:11%; text-align:right;">Linked Findings</th>
+          <th style="width:22%;">Referenced Provisions</th>
+          <th style="width:34%;">Scope &amp; Framing Notes</th>
         </tr>
       </thead>
       <tbody>
         {% for fw in report.regulatory_index.published_policy %}
           <tr>
             <td><strong>{{ fw.framework_name }}</strong></td>
-            <td class="tabular">{{ fw.effective_date or "N/A" }}</td>
+            <td class="tabular col-nowrap">{{ fw.effective_date or "N/A" }}</td>
             <td class="num-cell">{{ fw.referenced_finding_count }}</td>
-            <td><code>{{ fw.referenced_provisions | join(", ") if fw.referenced_provisions else "None in this scan" }}</code></td>
+            <td class="break-token"><code class="break-token">{{ fw.referenced_provisions | join(", ") if fw.referenced_provisions else "None in this scan" }}</code></td>
             <td>{{ fw.notes }}</td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
 
-    <h3>5.3 Proposed Legislation (Principle-Level Mapping Only — Not Enacted Law)</h3>
+    <h3>5.3 Proposed Legislation (Principle-Level Mapping Only | Not Enacted Law)</h3>
     <table>
       <thead>
         <tr>
-          <th>Proposed Bill</th>
-          <th>Legal Status</th>
-          <th style="text-align:right;">Linked Findings</th>
-          <th>Principle-Level References</th>
-          <th>Scope &amp; Framing Notes</th>
+          <th style="width:22%;">Proposed Bill</th>
+          <th class="col-nowrap" style="width:14%;">Legal Status</th>
+          <th class="col-nowrap" style="width:11%; text-align:right;">Linked Findings</th>
+          <th style="width:21%;">Principle-Level References</th>
+          <th style="width:32%;">Scope &amp; Framing Notes</th>
         </tr>
       </thead>
       <tbody>
         {% for fw in report.regulatory_index.proposed_legislation %}
           <tr>
             <td><strong>{{ fw.framework_name }}</strong></td>
-            <td><span class="pill pill-proposed">Proposed (Not Enacted)</span></td>
+            <td class="col-nowrap"><span class="pill pill-proposed">Proposed (Not Enacted)</span></td>
             <td class="num-cell">{{ fw.referenced_finding_count }}</td>
-            <td><code>{{ fw.referenced_provisions | join(", ") if fw.referenced_provisions else "None in this scan" }}</code></td>
+            <td class="break-token"><code class="break-token">{{ fw.referenced_provisions | join(", ") if fw.referenced_provisions else "None in this scan" }}</code></td>
             <td>{{ fw.notes }}</td>
           </tr>
         {% endfor %}
@@ -703,7 +717,7 @@
   </section>
 
   <footer class="report-footer">
-    <div>VLOCT &mdash; Sovereign Cybersecurity &amp; AI Governance Platform (Malaysia v1.0)</div>
+    <div>VLOCT: Sovereign Cybersecurity &amp; AI Governance Platform (Malaysia v1.0)</div>
     <div>Evidence Pack | Scan {{ report.provenance.scan_id }} | Catalog {{ report.provenance.catalog_version }}</div>
   </footer>
 

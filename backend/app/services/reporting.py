@@ -42,10 +42,15 @@ from app.schemas.reports import (
     Tier4ComplianceConclusion,
 )
 from app.security.crypto import build_evidence_aad, canonical_evidence_bytes, decrypt_evidence
-from app.services.ai_register import compute_ai_register_summary, to_ai_asset_response
+from app.services.ai_register import (
+    BUILTIN_SHADOW_AI_DETECTORS,
+    compute_ai_register_summary,
+    to_ai_asset_response,
+)
 from app.services.catalog_seed import load_regulatory_catalog
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
+ENRICHMENT_NOT_IMPORTED_LABEL = "Offline (Not Imported)"
 
 _HTML_LABEL_MAPS: dict[str, dict[str, str]] = {
     "generation_mode": {
@@ -198,6 +203,10 @@ def _jinja_format_duration_ms(value: Any) -> str:
     return f"{ms} ms"
 
 
+def _jinja_format_enrichment_as_of(value: Any) -> str:
+    return _jinja_format_utc(value, empty=ENRICHMENT_NOT_IMPORTED_LABEL)
+
+
 _JINJA_ENV = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
     autoescape=select_autoescape(enabled_extensions=("html", "htm", "j2", "xml")),
@@ -205,6 +214,7 @@ _JINJA_ENV = Environment(
     lstrip_blocks=True,
 )
 _JINJA_ENV.filters["format_utc"] = _jinja_format_utc
+_JINJA_ENV.filters["format_enrichment_as_of"] = _jinja_format_enrichment_as_of
 _JINJA_ENV.filters["upper_cwe"] = _jinja_upper_cwe
 _JINJA_ENV.filters["normalize_cwe_text"] = _jinja_normalize_cwe_text
 _JINJA_ENV.filters["strip_disclaimer_prefix"] = _jinja_strip_disclaimer_prefix
@@ -499,8 +509,14 @@ async def build_deterministic_scan_report(
                 provenance_badge="Deterministic (Check Catalog)",
             )
             partitioned = _partition_mappings(cat_entry.regulatory_mappings_json)
-            is_shadow_ai = bool(cat_entry.is_shadow_ai_detector)
-            ai_service_type = cat_entry.ai_service_type
+            is_shadow_ai = bool(cat_entry.is_shadow_ai_detector) or (
+                finding.check_id in BUILTIN_SHADOW_AI_DETECTORS
+            )
+            ai_service_type = cat_entry.ai_service_type or (
+                BUILTIN_SHADOW_AI_DETECTORS[finding.check_id][1]
+                if finding.check_id in BUILTIN_SHADOW_AI_DETECTORS
+                else None
+            )
             gov_summary = cat_entry.governance_implication
         else:
             exp_txt, rem_txt, gov_txt = _fallback_interpretation(finding, asset)
@@ -511,8 +527,12 @@ async def build_deterministic_scan_report(
                 provenance_badge="Deterministic (Fallback)",
             )
             partitioned = PartitionedRegulatoryMappings()
-            is_shadow_ai = False
-            ai_service_type = None
+            if finding.check_id in BUILTIN_SHADOW_AI_DETECTORS:
+                is_shadow_ai = True
+                ai_service_type = BUILTIN_SHADOW_AI_DETECTORS[finding.check_id][1]
+            else:
+                is_shadow_ai = False
+                ai_service_type = None
             gov_summary = gov_txt
 
         # Include provenance-badged validated LLM explanation ONLY when this scan completed triage
@@ -731,6 +751,14 @@ async def build_deterministic_scan_report(
     llm_used = scan.triage_status == "completed" and llm_validated_findings > 0
     generation_mode = "hybrid_llm_validated" if llm_used else "deterministic"
 
+    # Reconcile Shadow AI KPI consistently with auto-discovered / unverified AI register entries
+    shadow_ai_register_count = sum(
+        1
+        for r in ai_rows
+        if r.governance_status == "unverified" or r.discovery_source == "nuclei_auto"
+    )
+    effective_shadow_ai_count = max(shadow_ai_findings, shadow_ai_register_count)
+
     return DeterministicScanReport(
         provenance=ReportProvenance(
             generation_mode=generation_mode,
@@ -755,7 +783,7 @@ async def build_deterministic_scan_report(
             total_findings=len(finding_blocks),
             severity_counts=severity_counts,
             kev_flagged_findings=kev_flagged_findings,
-            shadow_ai_findings=shadow_ai_findings,
+            shadow_ai_findings=effective_shadow_ai_count,
             ai_register_summary=ai_summary,
             regulatory_reference_counts=reg_ref_counts,
         ),

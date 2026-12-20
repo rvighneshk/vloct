@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -9,19 +10,18 @@ export default {
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
+        obsidian: {
+          landing: "#050811",
+          hero: "#060A16",
+          canvas: "#070B14",
+          surface: "#0B0F19",
+          elevated: "#111827",
+        },
         sovereign: {
-          DEFAULT: "#1E3A8A",
-          hover: "#1E40AF",
-          soft: "#EFF6FF",
-          border: "#BFDBFE",
+          DEFAULT: "#2563EB",
+          hover: "#3B82F6",
+          deep: "#1D4ED8",
         },
-        canvas: "#F8FAFC",
-        ink: {
-          primary: "#0F172A",
-          secondary: "#475569",
-          muted: "#64748B",
-        },
-        hairline: "#E2E8F0",
       },
     },
   },

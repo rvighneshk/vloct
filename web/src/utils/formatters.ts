@@ -83,6 +83,8 @@ const SKIP_REASON_LABELS: Record<string, string> = {
 
 const CONFIDENCE_LABELS: Record<string, string> = {
   verified: "Verified",
+  detected: "Detected",
+  inferred: "Inferred",
   likely: "Likely",
   informational: "Informational",
 };
@@ -120,7 +122,7 @@ function titleCaseFallback(raw: string): string {
 function lookupLabel(
   map: Record<string, string>,
   value?: string | null,
-  fallback = "—",
+  fallback = "N/A",
   preserveUnknown = false
 ): string {
   if (!value) return fallback;

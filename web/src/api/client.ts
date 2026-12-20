@@ -404,7 +404,7 @@ export function formatModelLabel(providerMode?: string | null, modelName?: strin
 }
 
 export function formatUtcTimestamp(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "N/A";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toISOString().replace("T", " ").slice(0, 19) + " UTC";

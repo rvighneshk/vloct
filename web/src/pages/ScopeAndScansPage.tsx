@@ -45,6 +45,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingTriageScanId, setPendingTriageScanId] = useState<string | null>(null);
 
   const isAdmin = user.role === "admin";
   const showControls = isAdmin || IS_STATIC_DEMO;
@@ -63,6 +64,39 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (IS_STATIC_DEMO) return;
+    const hasActiveJobs = scans.some(
+      (s) =>
+        s.status === "queued" ||
+        s.status === "running" ||
+        s.triage_status === "queued" ||
+        s.triage_status === "running"
+    );
+    if (!hasActiveJobs) return;
+    const timer = window.setInterval(() => {
+      void refresh();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [scans, refresh]);
+
+  useEffect(() => {
+    if (!pendingTriageScanId) return;
+    const tracked = scans.find((s) => s.id === pendingTriageScanId);
+    if (!tracked) return;
+    if (tracked.triage_status === "completed") {
+      setMessage(
+        `AI triage completed for scan ${tracked.id.slice(0, 8)}: Hybrid (LLM Validated) mode is now active.`
+      );
+      setPendingTriageScanId(null);
+    } else if (tracked.triage_status === "fallback_deterministic") {
+      setMessage(
+        `AI triage fell back to Deterministic (Zero-LLM) mode for scan ${tracked.id.slice(0, 8)}.`
+      );
+      setPendingTriageScanId(null);
+    }
+  }, [scans, pendingTriageScanId]);
 
   const handleCreateScope = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,11 +177,17 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
     setMessage(null);
     try {
       const res = await triggerScanTriage(scanId);
-      setMessage(
-        res.triage_status === "completed"
-          ? `Scan ${scanId.slice(0, 8)}… already has validated triage explanations.`
-          : `Optional AI triage queued (${formatTriageStatus(res.triage_status)}) for scan ${scanId.slice(0, 8)}…`
-      );
+      if (res.triage_status === "completed") {
+        setPendingTriageScanId(null);
+        setMessage(
+          `Scan ${scanId.slice(0, 8)} already has validated triage explanations.`
+        );
+      } else {
+        setPendingTriageScanId(scanId);
+        setMessage(
+          `Optional AI triage queued (${formatTriageStatus(res.triage_status)}) for scan ${scanId.slice(0, 8)}. Polling for completion...`
+        );
+      }
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to trigger triage");
@@ -156,32 +196,32 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
 
   const renderScanStatusBadge = (statusVal: string) => {
     if (statusVal === "completed") {
-      return "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]";
+      return "bg-emerald-500/15 text-emerald-400 border-emerald-500/25";
     }
     if (statusVal === "failed") {
-      return "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]";
+      return "bg-red-500/15 text-red-400 border-red-500/25";
     }
-    return "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]";
+    return "bg-amber-500/15 text-amber-300 border-amber-500/25";
   };
 
   const renderTriageBadge = (triageVal: string) => {
     if (triageVal === "completed") {
-      return "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]";
+      return "bg-emerald-500/15 text-emerald-400 border-emerald-500/25";
     }
     if (triageVal === "queued" || triageVal === "running") {
-      return "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]";
+      return "bg-amber-500/15 text-amber-300 border-amber-500/25";
     }
-    return "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]";
+    return "bg-slate-500/15 text-slate-300 border-white/10";
   };
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-bold text-[#0F172A]">
+          <h1 className="font-display text-xl font-bold text-[#F8FAFC]">
             Scope Authorization &amp; Scan Control
           </h1>
-          <p className="mt-0.5 text-[13px] text-[#475569]">
+          <p className="mt-1 text-sm leading-relaxed text-slate-300">
             Every external or demo scan requires a verified, unexpired scope authorization before
             enqueueing.
           </p>
@@ -189,19 +229,19 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
         <button
           type="button"
           onClick={() => void refresh()}
-          className="rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] transition"
+          className="rounded-md border border-white/[0.12] bg-[#111827] px-3.5 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-white/[0.06] transition"
         >
           Refresh Status
         </button>
       </div>
 
       {message && (
-        <div className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-xs text-[#065F46]">
+        <div className="rounded-md border border-emerald-500/25 bg-emerald-500/15 px-3.5 py-2 text-xs text-emerald-300">
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs text-[#991B1B]">
+        <div className="rounded-md border border-red-500/25 bg-red-500/15 px-3.5 py-2 text-xs text-red-400">
           {error}
         </div>
       )}
@@ -210,19 +250,19 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <form
             onSubmit={handleCreateScope}
-            className="rounded-lg border border-[#E2E8F0] bg-white p-5 space-y-3.5"
+            className="rounded-xl border border-white/[0.08] bg-[#0B0F19] p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-[#0F172A]">
+              <h2 className="font-display text-sm font-bold text-[#F8FAFC]">
                 1. Confirm Authorized Scope
               </h2>
-              <span className="text-[11px] text-[#64748B]">Fail-closed scope gate</span>
+              <span className="text-xs text-slate-400">Fail-closed scope gate</span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="sm:col-span-5">
                 <label
                   htmlFor="scope-domain-input"
-                  className="block text-xs font-medium text-[#475569] mb-1"
+                  className="block text-xs font-medium text-slate-300 mb-1"
                 >
                   Asset or Domain
                 </label>
@@ -232,14 +272,14 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                   onChange={(e) => setDomainInput(e.target.value)}
                   required
                   disabled={IS_STATIC_DEMO}
-                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-mono text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#64748B]"
+                  className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm font-mono text-[#F8FAFC] focus:border-blue-500 focus:outline-none disabled:opacity-50 disabled:text-slate-300"
                   placeholder="demo-target"
                 />
               </div>
               <div className="sm:col-span-7">
                 <label
                   htmlFor="scope-proof-method"
-                  className="block text-xs font-medium text-[#475569] mb-1"
+                  className="block text-xs font-medium text-slate-300 mb-1"
                 >
                   Proof Method
                 </label>
@@ -250,7 +290,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                     setProofMethod(e.target.value as ScopeItem["proof_method"])
                   }
                   disabled={IS_STATIC_DEMO}
-                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 pr-8 text-[13px] text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#64748B]"
+                  className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 pr-8 text-sm text-[#F8FAFC] focus:border-blue-500 focus:outline-none disabled:opacity-50 disabled:text-slate-300"
                 >
                   <option value="demo_mode">Demo Mode (isolated demo-net)</option>
                   <option value="manual_attestation">Manual Attestation</option>
@@ -259,14 +299,14 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                 </select>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeSubdomains}
                   onChange={(e) => setIncludeSubdomains(e.target.checked)}
                   disabled={IS_STATIC_DEMO}
-                  className="rounded border-[#CBD5E1]"
+                  className="rounded border-white/20 bg-[#111827]"
                 />
                 Include subdomains
               </label>
@@ -279,20 +319,20 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                   value={ttlHours}
                   onChange={(e) => setTtlHours(Number(e.target.value))}
                   disabled={IS_STATIC_DEMO}
-                  className="w-20 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-xs font-mono tabular-nums text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#64748B]"
+                  className="w-20 rounded-md border border-white/[0.12] bg-[#111827] px-2 py-1 text-xs font-mono tabular-nums text-[#F8FAFC] focus:border-blue-500 focus:outline-none disabled:opacity-50 disabled:text-slate-300"
                 />
               </label>
             </div>
             <div className="flex items-center justify-between pt-1">
-              <div className="text-[11px] text-[#64748B]">
-                Demo hosts: <code className="font-mono text-[#0F172A]">demo-target</code>,{" "}
-                <code className="font-mono text-[#0F172A]">demo-shadow-ai</code>
+              <div className="text-xs text-slate-400">
+                Demo hosts: <code className="font-mono text-[#E2E8F0]">demo-target</code>,{" "}
+                <code className="font-mono text-[#E2E8F0]">demo-shadow-ai</code>
               </div>
               <button
                 type="submit"
                 disabled={busy || IS_STATIC_DEMO}
                 title={IS_STATIC_DEMO ? STATIC_DEMO_TOOLTIP : undefined}
-                className="rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                className="rounded-md bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-45 disabled:cursor-not-allowed transition"
               >
                 Confirm Scope
               </button>
@@ -301,26 +341,27 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
 
           <form
             onSubmit={handleLaunchScan}
-            className="rounded-lg border border-[#E2E8F0] bg-white p-5 space-y-3.5 flex flex-col justify-between"
+            className="rounded-xl border border-white/[0.08] bg-[#0B0F19] p-5 space-y-3.5 flex flex-col justify-between"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold text-[#0F172A]">
+                <h2 className="font-display text-sm font-bold text-[#F8FAFC]">
                   2. Launch Authorized Scan
                 </h2>
-                <span className="text-[11px] text-[#64748B]">Zero-DB isolated worker</span>
+                <span className="text-xs text-slate-400">Zero-DB isolated worker</span>
               </div>
-              <p className="text-xs text-[#475569]">
+              <p className="text-sm leading-relaxed text-slate-300">
                 Executes sequential deterministic scanners (
-                <code className="font-mono text-[11px] text-[#0F172A]">
-                  dnsx → cdncheck → naabu → tlsx → httpx → nuclei
+                <code className="font-mono text-xs text-[#E2E8F0]">
+                  dnsx, cdncheck, naabu, tlsx, httpx, nuclei
                 </code>
-                ) inside non-root <code className="font-mono text-[11px]">scanner-worker</code>.
+                ) inside non-root{" "}
+                <code className="font-mono text-xs text-[#E2E8F0]">scanner-worker</code>.
               </p>
               <div>
                 <label
                   htmlFor="scan-target-input"
-                  className="block text-xs font-medium text-[#475569] mb-1"
+                  className="block text-xs font-medium text-slate-300 mb-1"
                 >
                   Verified Target Hostname(s) (comma-separated)
                 </label>
@@ -330,7 +371,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                   onChange={(e) => setScanTarget(e.target.value)}
                   required
                   disabled={IS_STATIC_DEMO}
-                  className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-mono text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#64748B]"
+                  className="w-full rounded-md border border-white/[0.12] bg-[#111827] px-3 py-1.5 text-sm font-mono text-[#F8FAFC] focus:border-blue-500 focus:outline-none disabled:opacity-50 disabled:text-slate-300"
                   placeholder="demo-target, demo-shadow-ai"
                 />
               </div>
@@ -340,7 +381,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                 type="submit"
                 disabled={busy || IS_STATIC_DEMO}
                 title={IS_STATIC_DEMO ? STATIC_DEMO_TOOLTIP : undefined}
-                className="rounded-md bg-[#1E3A8A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                className="rounded-md bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-45 disabled:cursor-not-allowed transition"
               >
                 Enqueue Authorized Scan
               </button>
@@ -350,53 +391,55 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
       )}
 
       {/* Authorized Scopes Table */}
-      <div className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
-        <div className="border-b border-[#E2E8F0] px-5 py-3 flex items-center justify-between">
-          <h2 className="font-display text-sm font-bold text-[#0F172A]">
+      <div className="rounded-xl border border-white/[0.08] bg-[#0B0F19] overflow-hidden">
+        <div className="border-b border-white/[0.08] px-5 py-3 flex items-center justify-between">
+          <h2 className="font-display text-sm font-bold text-[#F8FAFC]">
             Authorized Scopes{" "}
-            <span className="tabular-nums text-[#64748B] font-semibold">({scopes.length})</span>
+            <span className="tabular-nums text-slate-400 font-semibold">({scopes.length})</span>
           </h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#111827] border-b border-white/[0.08] text-xs font-semibold uppercase tracking-wider text-slate-300">
               <tr>
-                <th className="px-4 py-2.5">Domain / Target</th>
-                <th className="px-4 py-2.5">Proof Method</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Expires (UTC)</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-3">Domain / Target</th>
+                <th className="px-4 py-3">Proof Method</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Expires (UTC)</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-[#0F172A]">
+            <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
               {scopes.map((s) => (
-                <tr key={s.id} className="hover:bg-[#F8FAFC]">
-                  <td className="px-4 py-2.5 font-mono text-xs font-medium">{s.asset_or_domain}</td>
-                  <td className="px-4 py-2.5 text-xs text-[#475569]" title={s.proof_method}>
+                <tr key={s.id} className="hover:bg-[#111827]/70 transition">
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-[#F8FAFC]">
+                    {s.asset_or_domain}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-300" title={s.proof_method}>
                     {formatProofMethod(s.proof_method)}
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-4 py-3">
                     {s.revoked_at ? (
-                      <span className="inline-block rounded border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+                      <span className="inline-block rounded border border-red-500/25 bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-400">
                         Revoked
                       </span>
                     ) : (
                       <span
                         title={s.verification_status}
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${
                           s.verification_status === "verified"
-                            ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
-                            : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                            ? "border-emerald-500/25 bg-emerald-500/15 text-emerald-400"
+                            : "border-amber-500/25 bg-amber-500/15 text-amber-300"
                         }`}
                       >
                         {formatScopeStatus(s.verification_status)}
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-[#475569]">
+                  <td className="px-4 py-3 font-mono text-xs tabular-nums text-slate-300">
                     {formatUtcTimestamp(s.ttl_expires_at)}
                   </td>
-                  <td className="px-4 py-2.5 text-right space-x-2">
+                  <td className="px-4 py-3 text-right space-x-2">
                     {isAdmin &&
                       !IS_STATIC_DEMO &&
                       !s.revoked_at &&
@@ -405,7 +448,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleVerifyScope(s.id)}
-                          className="rounded border border-[#1E3A8A] bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E40AF]"
+                          className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-500 transition"
                         >
                           Verify
                         </button>
@@ -416,7 +459,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                         disabled={IS_STATIC_DEMO}
                         title={IS_STATIC_DEMO ? STATIC_DEMO_TOOLTIP : "Revoke scope authorization"}
                         onClick={() => void handleRevokeScope(s.id)}
-                        className="rounded border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-medium text-[#991B1B] hover:bg-red-100 disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="rounded border border-red-500/25 bg-red-500/15 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-500/25 disabled:opacity-45 disabled:cursor-not-allowed transition"
                       >
                         Revoke
                       </button>
@@ -426,7 +469,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
               ))}
               {scopes.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-xs text-[#64748B]">
+                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-400">
                     No scope authorizations yet. Confirm a scope above to run scans.
                   </td>
                 </tr>
@@ -437,26 +480,26 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
       </div>
 
       {/* Scan Execution History Table */}
-      <div className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
-        <div className="border-b border-[#E2E8F0] px-5 py-3 flex items-center justify-between">
-          <h2 className="font-display text-sm font-bold text-[#0F172A]">
+      <div className="rounded-xl border border-white/[0.08] bg-[#0B0F19] overflow-hidden">
+        <div className="border-b border-white/[0.08] px-5 py-3 flex items-center justify-between">
+          <h2 className="font-display text-sm font-bold text-[#F8FAFC]">
             Scan Execution History{" "}
-            <span className="tabular-nums text-[#64748B] font-semibold">({scans.length})</span>
+            <span className="tabular-nums text-slate-400 font-semibold">({scans.length})</span>
           </h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#111827] border-b border-white/[0.08] text-xs font-semibold uppercase tracking-wider text-slate-300">
               <tr>
-                <th className="px-4 py-2.5">Scan ID</th>
-                <th className="px-4 py-2.5">Vantage</th>
-                <th className="px-4 py-2.5">Scan Status</th>
-                <th className="px-4 py-2.5">AI Triage</th>
-                <th className="px-4 py-2.5">Created (UTC)</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-3">Scan ID</th>
+                <th className="px-4 py-3">Vantage</th>
+                <th className="px-4 py-3">Scan Status</th>
+                <th className="px-4 py-3">AI Triage</th>
+                <th className="px-4 py-3">Created (UTC)</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-[#0F172A]">
+            <tbody className="divide-y divide-white/[0.06] text-[#E2E8F0]">
               {scans.map((scan) => {
                 const isSelected = scan.id === selectedScanId;
                 const canTriggerTriage =
@@ -467,38 +510,40 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                 return (
                   <tr
                     key={scan.id}
-                    className={isSelected ? "bg-[#EFF6FF]/60" : "hover:bg-[#F8FAFC]"}
+                    className={
+                      isSelected ? "bg-blue-500/[0.08]" : "hover:bg-[#111827]/70 transition"
+                    }
                   >
-                    <td className="px-4 py-2.5 font-mono text-xs text-[#0F172A]" title={scan.id}>
-                      {scan.id.slice(0, 12)}&hellip;
+                    <td className="px-4 py-3 font-mono text-xs text-[#F8FAFC]" title={scan.id}>
+                      {scan.id.slice(0, 12)}...
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-[#475569]" title={scan.vantage_point}>
+                    <td className="px-4 py-3 text-xs text-slate-300" title={scan.vantage_point}>
                       {formatVantagePoint(scan.vantage_point)}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3">
                       <span
                         title={scan.status}
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold ${renderScanStatusBadge(
+                        className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${renderScanStatusBadge(
                           scan.status
                         )}`}
                       >
                         {formatScanStatus(scan.status)}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-3">
                       <span
                         title={scan.triage_status}
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-semibold ${renderTriageBadge(
+                        className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${renderTriageBadge(
                           scan.triage_status
                         )}`}
                       >
                         {formatTriageStatus(scan.triage_status)}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-[#475569]">
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-slate-300">
                       {formatUtcTimestamp(scan.created_at)}
                     </td>
-                    <td className="px-4 py-2.5 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         {canTriggerTriage && (
                           <button
@@ -510,7 +555,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                                 : "Enqueue optional AI triage for this scan"
                             }
                             onClick={() => void handleTriggerTriage(scan.id)}
-                            className="rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-xs font-medium text-[#1E3A8A] hover:bg-[#EFF6FF] disabled:opacity-45 disabled:cursor-not-allowed"
+                            className="rounded border border-blue-500/25 bg-blue-500/15 px-2.5 py-1 text-xs font-medium text-blue-300 hover:bg-blue-500/25 disabled:opacity-45 disabled:cursor-not-allowed transition"
                           >
                             Run AI Triage
                           </button>
@@ -518,14 +563,14 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectScanForInspect(scan.id, "findings")}
-                          className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9]"
+                          className="rounded border border-white/[0.12] bg-[#111827] px-2.5 py-1 text-xs font-medium text-[#E2E8F0] hover:bg-white/[0.06] transition"
                         >
                           Findings
                         </button>
                         <button
                           type="button"
                           onClick={() => onSelectScanForInspect(scan.id, "reports")}
-                          className="rounded border border-[#1E3A8A] bg-[#1E3A8A] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1E40AF]"
+                          className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-500 transition"
                         >
                           Report
                         </button>
@@ -536,7 +581,7 @@ export const ScopeAndScansPage: React.FC<ScopeAndScansPageProps> = ({
               })}
               {scans.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-xs text-[#64748B]">
+                  <td colSpan={6} className="px-4 py-6 text-center text-sm text-slate-400">
                     No scans executed yet.
                   </td>
                 </tr>

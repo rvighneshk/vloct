@@ -3,10 +3,14 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   html,
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #070b14;
+    color: #e2e8f0;
     font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 14px;
     line-height: 1.5;
@@ -24,8 +28,47 @@
   .font-mono {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
+
+  select option {
+    background-color: #111827;
+    color: #e2e8f0;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Sovereign Aurora pure-CSS fluted-glass atmospheric backdrop (zero external assets) */
+.aurora-hero-backdrop {
+  background-color: #060a16;
+  position: relative;
+  overflow: hidden;
+}
+
+.aurora-glow-layer {
+  background:
+    radial-gradient(64% 72% at 80% 34%, rgba(37, 99, 235, 0.38) 0%, rgba(29, 78, 216, 0.16) 40%, rgba(6, 10, 22, 0) 74%),
+    radial-gradient(48% 58% at 68% 72%, rgba(8, 145, 178, 0.28) 0%, rgba(8, 145, 178, 0.08) 44%, rgba(6, 10, 22, 0) 72%),
+    radial-gradient(36% 44% at 92% 16%, rgba(59, 130, 246, 0.22) 0%, rgba(6, 10, 22, 0) 68%);
+}
+
+.aurora-fluted-glass {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(147, 197, 253, 0.045) 0px,
+      rgba(147, 197, 253, 0) 12px,
+      rgba(6, 10, 22, 0.14) 24px,
+      rgba(255, 255, 255, 0.015) 28px
+    );
+  -webkit-mask-image: radial-gradient(74% 88% at 78% 48%, #000 18%, rgba(0, 0, 0, 0.55) 54%, transparent 86%);
+  mask-image: radial-gradient(74% 88% at 78% 48%, #000 18%, rgba(0, 0, 0, 0.55) 54%, transparent 86%);
 }

@@ -626,10 +626,10 @@ async def test_m3_demo_target_deterministic_report_json_and_html(
         html_text = html_resp.text
         assert "@media print" in html_text
         assert "No (Zero-LLM)" in html_text
-        assert "Tier 1 — Technical Evidence (Observed)" in html_text
-        assert "Tier 2 — Security Interpretation" in html_text
-        assert "Tier 3 — Governance Implication" in html_text
-        assert "Tier 4 — Compliance Conclusion" in html_text
+        assert "Tier 1: Technical Evidence (Observed)" in html_text
+        assert "Tier 2: Security Interpretation" in html_text
+        assert "Tier 3: Governance Implication" in html_text
+        assert "Tier 4: Compliance Conclusion" in html_text
         assert "Hybrid AI Asset Governance Register" in html_text
         assert "Coverage &amp; Not-Assessed" in html_text
         assert "Malaysian Regulatory Reference Index" in html_text

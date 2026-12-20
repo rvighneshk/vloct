@@ -333,10 +333,10 @@ services:
           cpus: "0.15"
           memory: 32M
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:11434/healthz')"]
-      interval: 5s
-      timeout: 2s
-      retries: 10
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:11434/api/tags', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   # Ephemeral pytest container so tests never share api's 320m cgroup with uvicorn
   test-runner:
