@@ -105,6 +105,7 @@ async def run_jsonl_command(
     start = time.monotonic()
     proc = await asyncio.create_subprocess_exec(
         *args,
+        stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         start_new_session=True,
@@ -162,6 +163,7 @@ async def detect_tool_version(binary: str) -> str:
         proc = await asyncio.create_subprocess_exec(
             binary,
             "-version",
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             start_new_session=True,

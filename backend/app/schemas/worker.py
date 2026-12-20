@@ -38,6 +38,7 @@ class WorkerClaimResponse(BaseModel):
     lease_id: uuid.UUID
     lease_token: str
     firewall_grant_token: str
+    passive_firewall_grant_token: str | None = None
     payload: dict[str, Any]
     visibility_timeout_at: dt.datetime
 
@@ -112,3 +113,35 @@ class WorkerFailRequest(BaseModel):
 class WorkerScopeVerifyCompleteRequest(BaseModel):
     verified: bool
     detail: str | None = Field(default=None, max_length=1024)
+
+
+class KevRecordIn(BaseModel):
+    cve_id: str = Field(..., min_length=9, max_length=32)
+    vendor_project: str = Field(default="Unknown", max_length=255)
+    product: str = Field(default="Unknown", max_length=255)
+    vulnerability_name: str = Field(..., max_length=500)
+    date_added: dt.date
+    short_description: str | None = Field(default=None, max_length=4000)
+    required_action: str | None = Field(default=None, max_length=4000)
+    due_date: dt.date | None = None
+    known_ransomware_campaign_use: str | None = Field(default=None, max_length=64)
+    catalog_version: str | None = Field(default=None, max_length=64)
+
+
+class EpssRecordIn(BaseModel):
+    cve_id: str = Field(..., min_length=9, max_length=32)
+    epss_score: float = Field(..., ge=0.0, le=1.0)
+    epss_percentile: float = Field(..., ge=0.0, le=1.0)
+    model_date: dt.date
+
+
+class WorkerFeedIngestRequest(BaseModel):
+    kev_records: list[KevRecordIn] = Field(default_factory=list, max_length=2000)
+    epss_records: list[EpssRecordIn] = Field(default_factory=list, max_length=5000)
+
+
+class WorkerFeedIngestResponse(BaseModel):
+    kev_upserted: int
+    epss_upserted: int
+    enrichment_as_of: dt.datetime | None = None
+

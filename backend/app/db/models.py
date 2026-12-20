@@ -244,3 +244,30 @@ class JobQueue(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class KevCatalog(Base):
+    __tablename__ = "kev_catalog"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    vendor_project: Mapped[str] = mapped_column(String(255), nullable=False)
+    product: Mapped[str] = mapped_column(String(255), nullable=False)
+    vulnerability_name: Mapped[str] = mapped_column(String(500), nullable=False)
+    date_added: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    short_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    required_action: Mapped[str | None] = mapped_column(Text, nullable=True)
+    due_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    known_ransomware_campaign_use: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    catalog_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    imported_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EpssScore(Base):
+    __tablename__ = "epss_scores"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    epss_score: Mapped[Decimal] = mapped_column(Numeric(6, 5), nullable=False)
+    epss_percentile: Mapped[Decimal] = mapped_column(Numeric(6, 5), nullable=False)
+    model_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    imported_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+

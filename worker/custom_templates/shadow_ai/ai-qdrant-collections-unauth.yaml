@@ -1,0 +1,43 @@
+id: ai-qdrant-collections-unauth
+
+info:
+  name: Unauthenticated Qdrant Vector Database Collections Exposure
+  author: project-strata
+  severity: high
+  description: >
+    Detects an unauthenticated Qdrant vector database API exposing vector
+    collection metadata at /collections without API key enforcement.
+  tags: shadow-ai,ai,qdrant,vector-db,exposure,unauth
+  classification:
+    cwe-id: CWE-306
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/collections"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: header
+        words:
+          - "application/json"
+
+      - type: word
+        part: body
+        condition: and
+        words:
+          - '"collections":'
+          - '"status":"ok"'
+          - '"result":'
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - '"name"\s*:\s*"([^"]{1,120})"'

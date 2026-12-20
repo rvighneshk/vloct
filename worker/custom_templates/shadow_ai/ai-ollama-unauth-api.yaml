@@ -1,0 +1,42 @@
+id: ai-ollama-unauth-api
+
+info:
+  name: Unauthenticated Ollama LLM Inference API Exposure
+  author: project-strata
+  severity: high
+  description: >
+    Detects an unauthenticated Ollama inference API exposing locally hosted LLM
+    models via /api/tags without authentication controls.
+  tags: shadow-ai,ai,ollama,exposure,unauth
+  classification:
+    cwe-id: CWE-306
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/api/tags"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: header
+        words:
+          - "application/json"
+
+      - type: word
+        part: body
+        condition: and
+        words:
+          - '"models":['
+          - '"name":'
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - '"name"\s*:\s*"([^"]{1,120})"'

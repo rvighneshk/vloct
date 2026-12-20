@@ -42,7 +42,7 @@ def _list_template_ids(dirs: list[str]) -> list[str]:
             continue
         for yml in sorted(p.rglob("*.yaml")):
             ids.append(yml.stem)
-            if len(ids) >= 500:
+            if len(ids) >= 1000:
                 return ids
     return ids
 
@@ -56,8 +56,12 @@ async def run_nuclei_stage(live_urls: list[str]) -> NucleiStageResult:
     template_dirs: list[str] = []
     if settings.DEMO_MODE and Path("/opt/custom-templates/demo").is_dir():
         template_dirs.append("/opt/custom-templates/demo")
+    if Path("/opt/custom-templates/shadow_ai").is_dir():
+        template_dirs.append("/opt/custom-templates/shadow_ai")
     if Path("/opt/nuclei-templates/http/misconfiguration").is_dir():
         template_dirs.append("/opt/nuclei-templates/http/misconfiguration")
+    if Path("/opt/nuclei-templates/http/cves").is_dir():
+        template_dirs.append("/opt/nuclei-templates/http/cves")
 
     executed_check_ids = _list_template_ids(template_dirs)
 
@@ -67,6 +71,10 @@ async def run_nuclei_stage(live_urls: list[str]) -> NucleiStageResult:
     stderr_parts: list[str] = []
     total_duration_ms = 0
     worst_exit_status = 0
+
+    concurrency = "5" if settings.DEMO_MODE else "10"
+    bulk_size = "5" if settings.DEMO_MODE else "10"
+    rate_limit = "25" if settings.DEMO_MODE else "50"
 
     for live_url in live_urls:
         targets_attempted.append(live_url)
@@ -87,11 +95,11 @@ async def run_nuclei_stage(live_urls: list[str]) -> NucleiStageResult:
             "-headless=false",
             "-code=false",
             "-c",
-            "10",
+            concurrency,
             "-bs",
-            "10",
+            bulk_size,
             "-rl",
-            "50",
+            rate_limit,
             "-timeout",
             "8",
             "-retries",

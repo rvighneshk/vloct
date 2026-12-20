@@ -51,6 +51,9 @@ class ObservationSummary(BaseModel):
     scan_id: uuid.UUID
     tool_run_id: uuid.UUID
     template_version: str
+    kev_date_added: dt.date | None = None
+    epss_score: float | None = None
+    epss_percentile: float | None = None
     evidence_sha256_hash: str
     observed_at: dt.datetime
 
@@ -77,6 +80,9 @@ class FindingResponse(BaseModel):
     first_seen: dt.datetime
     last_seen: dt.datetime
     latest_evidence_sha256_hash: str | None = None
+    kev_date_added: dt.date | None = None
+    epss_score: float | None = None
+    epss_percentile: float | None = None
 
 
 class FindingDetailResponse(FindingResponse):

@@ -1,0 +1,43 @@
+id: ai-gradio-config-exposure
+
+info:
+  name: Exposed Gradio AI Web Interface Configuration
+  author: project-strata
+  severity: medium
+  description: >
+    Detects an internet-exposed Gradio AI web UI via its unauthenticated /config
+    metadata endpoint exposing UI components and inference dependencies.
+  tags: shadow-ai,ai,gradio,ui,exposure
+  classification:
+    cwe-id: CWE-200
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/config"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: header
+        words:
+          - "application/json"
+
+      - type: word
+        part: body
+        condition: and
+        words:
+          - '"components":'
+          - '"dependencies":'
+          - '"version":'
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - '"version"\s*:\s*"([0-9]+\.[0-9]+[^"]{0,32})"'

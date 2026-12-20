@@ -1,4 +1,9 @@
 # Pull official pre-compiled ProjectDiscovery Alpine binaries (0 MB Go compiler RAM, native musl ABI)
+FROM projectdiscovery/subfinder:v2.6.7 AS pd-subfinder
+FROM projectdiscovery/dnsx:v1.2.1 AS pd-dnsx
+FROM projectdiscovery/cdncheck:v1.1.29 AS pd-cdncheck
+FROM projectdiscovery/naabu:v2.3.3 AS pd-naabu
+FROM projectdiscovery/tlsx:v1.1.7 AS pd-tlsx
 FROM projectdiscovery/httpx:v1.6.10 AS pd-httpx
 FROM projectdiscovery/nuclei:v3.3.8 AS pd-nuclei
 
@@ -9,7 +14,7 @@ RUN git clone --branch v10.1.0 --depth 1 https://github.com/projectdiscovery/nuc
     python /tmp/prune_templates.py /opt/nuclei-templates
 
 FROM python:3.12.8-alpine3.20 AS runtime
-# libpcap (~400 KB) satisfies precompiled naabu shared library linkage in M2 while running -s c connect mode without CAP_NET_RAW
+# libpcap (~400 KB) satisfies precompiled naabu shared library linkage while running -s c connect mode without CAP_NET_RAW
 RUN apk add --no-cache ca-certificates libpcap && \
     addgroup -g 10001 -S scanner && \
     adduser -u 10001 -S -G scanner -h /tmp -s /sbin/nologin scanner
@@ -19,9 +24,24 @@ COPY requirements.worker.txt /app/requirements.worker.txt
 RUN pip install --no-cache-dir -r /app/requirements.worker.txt && \
     rm -f /usr/local/bin/httpx
 
+COPY --from=pd-subfinder /usr/local/bin/subfinder /usr/local/bin/subfinder
+COPY --from=pd-dnsx /usr/local/bin/dnsx /usr/local/bin/dnsx
+COPY --from=pd-cdncheck /usr/local/bin/cdncheck /usr/local/bin/cdncheck
+COPY --from=pd-naabu /usr/local/bin/naabu /usr/local/bin/naabu
+COPY --from=pd-tlsx /usr/local/bin/tlsx /usr/local/bin/tlsx
 COPY --from=pd-httpx /usr/local/bin/httpx /usr/local/bin/httpx
 COPY --from=pd-nuclei /usr/local/bin/nuclei /usr/local/bin/nuclei
 COPY --from=template-curator /opt/nuclei-templates /opt/nuclei-templates
+
+# Pre-warm offline cdncheck sources_data.json at build time so runtime runs 100% offline under read-only rootfs
+RUN mkdir -p /opt/cdncheck /tmp/.config /tmp/.cache && \
+    HOME=/tmp XDG_CONFIG_HOME=/tmp/.config XDG_CACHE_HOME=/tmp/.cache \
+        cdncheck -i 1.1.1.1 -duc -jsonl >/dev/null 2>&1 || true && \
+    if [ -f /tmp/.config/cdncheck/sources_data.json ]; then \
+        cp /tmp/.config/cdncheck/sources_data.json /opt/cdncheck/sources_data.json; \
+    fi && \
+    chmod -R a+rX /opt/cdncheck && \
+    rm -rf /tmp/.config /tmp/.cache
 
 COPY custom_templates /opt/custom-templates
 COPY scanner /app/scanner
@@ -37,6 +57,12 @@ ENV HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-RUN httpx -version && nuclei -version
+RUN subfinder -version && \
+    dnsx -version && \
+    cdncheck -version && \
+    naabu -version && \
+    tlsx -version && \
+    httpx -version && \
+    nuclei -version
 USER 10001:10001
 ENTRYPOINT ["python", "-m", "scanner.main"]

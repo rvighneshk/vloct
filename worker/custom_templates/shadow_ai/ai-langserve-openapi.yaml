@@ -1,0 +1,43 @@
+id: ai-langserve-openapi
+
+info:
+  name: Exposed LangServe LLM Orchestration OpenAPI Specification
+  author: project-strata
+  severity: medium
+  description: >
+    Detects an exposed LangServe / LangChain orchestration service publishing
+    /invoke and /batch endpoints in its unauthenticated /openapi.json schema.
+  tags: shadow-ai,ai,langserve,orchestration,exposure
+  classification:
+    cwe-id: CWE-200
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/openapi.json"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: header
+        words:
+          - "application/json"
+
+      - type: word
+        part: body
+        condition: and
+        words:
+          - '"openapi"'
+          - '/invoke'
+          - '/batch'
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - '"title"\s*:\s*"([^"]{1,120})"'

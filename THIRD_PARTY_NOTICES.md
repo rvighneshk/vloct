@@ -3,6 +3,11 @@
 This project incorporates or invokes open-source software components governed by their respective licenses:
 
 ## Scanner & Security Tooling
+- **ProjectDiscovery subfinder** (`v2.6.7`) — MIT License — https://github.com/projectdiscovery/subfinder
+- **ProjectDiscovery dnsx** (`v1.2.1`) — MIT License — https://github.com/projectdiscovery/dnsx
+- **ProjectDiscovery cdncheck** (`v1.1.29`) — MIT License — https://github.com/projectdiscovery/cdncheck
+- **ProjectDiscovery naabu** (`v2.3.3`) — MIT License — https://github.com/projectdiscovery/naabu
+- **ProjectDiscovery tlsx** (`v1.1.7`) — MIT License — https://github.com/projectdiscovery/tlsx
 - **ProjectDiscovery httpx** (`v1.6.10`) — MIT License — https://github.com/projectdiscovery/httpx
 - **ProjectDiscovery nuclei** (`v3.3.8`) — MIT License — https://github.com/projectdiscovery/nuclei
 - **ProjectDiscovery nuclei-templates** (`v10.1.0`) — MIT License — https://github.com/projectdiscovery/nuclei-templates

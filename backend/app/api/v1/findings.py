@@ -45,12 +45,12 @@ async def list_findings(
         out: list[FindingResponse] = []
         for finding, asset in rows:
             obs_res = await session.execute(
-                select(FindingObservation.evidence_sha256_hash)
+                select(FindingObservation)
                 .where(FindingObservation.finding_id == finding.id)
                 .order_by(FindingObservation.observed_at.desc())
                 .limit(1)
             )
-            latest_hash = obs_res.scalar_one_or_none()
+            latest_obs = obs_res.scalar_one_or_none()
             out.append(
                 FindingResponse(
                     id=finding.id,
@@ -73,7 +73,10 @@ async def list_findings(
                     human_review_status=finding.human_review_status,
                     first_seen=finding.first_seen,
                     last_seen=finding.last_seen,
-                    latest_evidence_sha256_hash=latest_hash,
+                    latest_evidence_sha256_hash=latest_obs.evidence_sha256_hash if latest_obs else None,
+                    kev_date_added=latest_obs.kev_date_added if latest_obs else None,
+                    epss_score=float(latest_obs.epss_score) if (latest_obs and latest_obs.epss_score is not None) else None,
+                    epss_percentile=float(latest_obs.epss_percentile) if (latest_obs and latest_obs.epss_percentile is not None) else None,
                 )
             )
     return out
@@ -126,12 +129,22 @@ async def get_finding(
         first_seen=finding.first_seen,
         last_seen=finding.last_seen,
         latest_evidence_sha256_hash=observations[0].evidence_sha256_hash if observations else None,
+        kev_date_added=observations[0].kev_date_added if observations else None,
+        epss_score=float(observations[0].epss_score)
+        if (observations and observations[0].epss_score is not None)
+        else None,
+        epss_percentile=float(observations[0].epss_percentile)
+        if (observations and observations[0].epss_percentile is not None)
+        else None,
         observations=[
             ObservationSummary(
                 id=o.id,
                 scan_id=o.scan_id,
                 tool_run_id=o.tool_run_id,
                 template_version=o.template_version,
+                kev_date_added=o.kev_date_added,
+                epss_score=float(o.epss_score) if o.epss_score is not None else None,
+                epss_percentile=float(o.epss_percentile) if o.epss_percentile is not None else None,
                 evidence_sha256_hash=o.evidence_sha256_hash,
                 observed_at=o.observed_at,
             )

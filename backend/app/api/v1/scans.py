@@ -278,6 +278,9 @@ async def get_scan_summary(
                 first_seen=finding.first_seen,
                 last_seen=finding.last_seen,
                 latest_evidence_sha256_hash=obs.evidence_sha256_hash,
+                kev_date_added=obs.kev_date_added,
+                epss_score=float(obs.epss_score) if obs.epss_score is not None else None,
+                epss_percentile=float(obs.epss_percentile) if obs.epss_percentile is not None else None,
             )
         )
 

@@ -9,6 +9,9 @@ from scanner.config import get_worker_settings
 from scanner.runner import detect_tool_version, run_jsonl_command
 from scanner.stages.scope_and_feeds import sanitize_header_map
 
+HTTPS_PORTS = {443, 8443}
+NON_HTTP_PORTS = {22}
+
 
 @dataclass
 class HttpxStageResult:
@@ -17,16 +20,47 @@ class HttpxStageResult:
     live_urls: list[str] = field(default_factory=list)
 
 
-def _target_urls_for_host(host: str, *, demo_mode: bool) -> list[str]:
+def _target_urls_for_host(
+    host: str,
+    *,
+    demo_mode: bool,
+    open_ports: list[int] | None = None,
+    is_cdn: bool = False,
+) -> list[str]:
     if demo_mode:
-        return [f"http://{host}:3000"]
-    return [f"https://{host}", f"http://{host}"]
+        ports = open_ports or [3000]
+        return [f"http://{host}:{p}" for p in ports if p not in NON_HTTP_PORTS]
+
+    if is_cdn or not open_ports:
+        return [f"https://{host}", f"http://{host}"]
+
+    urls: list[str] = []
+    for port in open_ports:
+        if port in NON_HTTP_PORTS:
+            continue
+        if port == 443:
+            urls.append(f"https://{host}")
+        elif port == 80:
+            urls.append(f"http://{host}")
+        elif port in HTTPS_PORTS:
+            urls.append(f"https://{host}:{port}")
+        else:
+            urls.append(f"http://{host}:{port}")
+    return urls or [f"https://{host}", f"http://{host}"]
 
 
-async def run_httpx_stage(targets: list[str]) -> HttpxStageResult:
+async def run_httpx_stage(
+    targets: list[str],
+    *,
+    open_ports_by_host: dict[str, list[int]] | None = None,
+    cdn_hosts: dict[str, str] | None = None,
+) -> HttpxStageResult:
     settings = get_worker_settings()
     version = await detect_tool_version("httpx")
     started_at = dt.datetime.now(dt.timezone.utc)
+
+    open_ports_by_host = open_ports_by_host or {}
+    cdn_hosts = cdn_hosts or {}
 
     targets_attempted: list[str] = []
     targets_skipped: list[dict[str, Any]] = []
@@ -43,7 +77,15 @@ async def run_httpx_stage(targets: list[str]) -> HttpxStageResult:
     )
 
     for host in targets:
-        for target_url in _target_urls_for_host(host, demo_mode=settings.DEMO_MODE):
+        is_cdn = host in cdn_hosts
+        cdn_provider = cdn_hosts.get(host)
+        candidate_urls = _target_urls_for_host(
+            host,
+            demo_mode=settings.DEMO_MODE,
+            open_ports=open_ports_by_host.get(host),
+            is_cdn=is_cdn,
+        )
+        for target_url in candidate_urls:
             targets_attempted.append(target_url)
             cmd = [
                 "httpx",
@@ -121,8 +163,8 @@ async def run_httpx_stage(targets: list[str]) -> HttpxStageResult:
                         "port": int(port),
                         "scheme": scheme,
                         "last_resolved_ip": resolved_ip,
-                        "is_cdn_waf": False,
-                        "cdn_provider": None,
+                        "is_cdn_waf": is_cdn,
+                        "cdn_provider": cdn_provider,
                         "tech_stack": [str(t)[:100] for t in tech[:50]],
                         "metadata": {
                             "status_code": rec.get("status_code"),

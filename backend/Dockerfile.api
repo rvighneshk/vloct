@@ -12,6 +12,7 @@ COPY backend/alembic.ini /app/alembic.ini
 COPY backend/alembic /app/alembic
 COPY backend/app /app/app
 COPY backend/tests /app/tests
+COPY catalog /app/catalog
 
 ENV HOME=/tmp \
     PYTHONPATH=/app \

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db.models import Scan, ScopeAuthorization
 from app.db.session import get_db_session, set_tenant_context, set_worker_scheduler_context
 from app.schemas.worker import (
@@ -15,6 +17,8 @@ from app.schemas.worker import (
     WorkerClaimResponse,
     WorkerCompleteRequest,
     WorkerFailRequest,
+    WorkerFeedIngestRequest,
+    WorkerFeedIngestResponse,
     WorkerHeartbeatRequest,
     WorkerIngestRequest,
     WorkerIngestResponse,
@@ -27,7 +31,14 @@ from app.security.worker_hmac import (
     require_scanner_lease,
     require_scanner_token,
 )
-from app.services.ingest import ingest_worker_batch
+from app.services.feeds import (
+    PINNED_FEED_DOMAINS,
+    get_latest_enrichment_timestamp,
+    normalize_cve_id,
+    upsert_epss_records,
+    upsert_kev_records,
+)
+from app.services.ingest import ingest_worker_batch, run_coverage_safe_auto_closure
 from app.services.queue import (
     claim_next_job,
     complete_job,
@@ -38,6 +49,14 @@ from app.services.queue import (
 
 router = APIRouter(prefix="/internal/v1/worker", tags=["internal-worker"])
 
+CURATED_PASSIVE_CT_DOMAINS: list[dict[str, Any]] = [
+    {"domain": "crt.sh", "include_subdomains": False},
+    {"domain": "api.certspotter.com", "include_subdomains": False},
+    {"domain": "rapiddns.io", "include_subdomains": False},
+    {"domain": "otx.alienvault.com", "include_subdomains": False},
+    {"domain": "urlscan.io", "include_subdomains": False},
+]
+
 
 @router.post("/jobs/claim", response_model=WorkerClaimResponse)
 async def claim_job(
@@ -45,6 +64,7 @@ async def claim_job(
     _scanner_token: str = Depends(require_scanner_token),
     session: AsyncSession = Depends(get_db_session),
 ) -> WorkerClaimResponse | Response:
+    settings = get_settings()
     now = dt.datetime.now(dt.timezone.utc)
     async with session.begin():
         await set_worker_scheduler_context(session, True)
@@ -58,6 +78,7 @@ async def claim_job(
             return Response(status_code=status.HTTP_204_NO_CONTENT)
 
         authorized_domains: list[dict[str, Any]] = []
+        passive_grant_token: str | None = None
         if job.tenant_id is not None:
             await set_tenant_context(session, job.tenant_id)
 
@@ -70,10 +91,20 @@ async def claim_job(
                     scan.started_at = now
                 await session.flush()
             authorized_domains = list(job.payload_json.get("authorized_domains", []))
+            if not settings.DEMO_MODE and settings.VANTAGE_POINT == "connected":
+                passive_grant_token = issue_firewall_grant_token(
+                    job_id=job.id,
+                    job_type=job.job_type,
+                    phase="passive_ct",
+                    authorized_domains=CURATED_PASSIVE_CT_DOMAINS,
+                    ttl_seconds=60,
+                )
         elif job.job_type == "scope_verify" and job.scope_id is not None:
             domain = str(job.payload_json.get("asset_or_domain", ""))
             if domain:
                 authorized_domains = [{"domain": domain, "include_subdomains": False}]
+        elif job.job_type == "feed_sync":
+            authorized_domains = list(PINNED_FEED_DOMAINS)
 
         assert job.lease_id is not None
         assert job.visibility_timeout_at is not None
@@ -102,6 +133,7 @@ async def claim_job(
             lease_id=job.lease_id,
             lease_token=lease_token,
             firewall_grant_token=firewall_grant_token,
+            passive_firewall_grant_token=passive_grant_token,
             payload=job.payload_json,
             visibility_timeout_at=job.visibility_timeout_at,
         )
@@ -157,6 +189,69 @@ async def ingest_results(
         return response
 
 
+@router.post("/feeds/ingest", response_model=WorkerFeedIngestResponse)
+async def ingest_feed_batch(
+    payload: WorkerFeedIngestRequest,
+    lease: VerifiedLease = Depends(require_scanner_lease),
+    session: AsyncSession = Depends(get_db_session),
+) -> WorkerFeedIngestResponse:
+    """Ingest CISA KEV and/or EPSS rows fetched by scanner-worker during a feed_sync job."""
+    if lease.job_type != "feed_sync":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid feed_sync lease")
+
+    now = dt.datetime.now(dt.timezone.utc)
+    kev_rows: list[dict[str, Any]] = []
+    for item in payload.kev_records:
+        cve_id = normalize_cve_id(item.cve_id)
+        if not cve_id:
+            continue
+        kev_rows.append(
+            {
+                "cve_id": cve_id,
+                "vendor_project": item.vendor_project,
+                "product": item.product,
+                "vulnerability_name": item.vulnerability_name,
+                "date_added": item.date_added,
+                "short_description": item.short_description,
+                "required_action": item.required_action,
+                "due_date": item.due_date,
+                "known_ransomware_campaign_use": item.known_ransomware_campaign_use,
+                "catalog_version": item.catalog_version,
+            }
+        )
+
+    epss_rows: list[dict[str, Any]] = []
+    for item in payload.epss_records:
+        cve_id = normalize_cve_id(item.cve_id)
+        if not cve_id:
+            continue
+        epss_rows.append(
+            {
+                "cve_id": cve_id,
+                "epss_score": Decimal(str(item.epss_score)).quantize(Decimal("0.00001")),
+                "epss_percentile": Decimal(str(item.epss_percentile)).quantize(Decimal("0.00001")),
+                "model_date": item.model_date,
+            }
+        )
+
+    async with session.begin():
+        await set_worker_scheduler_context(session, True)
+        job = await verify_active_lease(session, job_id=lease.job_id, lease_id=lease.lease_id)
+        if job is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Lease is no longer active")
+
+        kev_upserted = await upsert_kev_records(session, kev_rows, now=now)
+        epss_upserted = await upsert_epss_records(session, epss_rows, now=now)
+        enrichment_as_of = await get_latest_enrichment_timestamp(session)
+        await heartbeat_job(session, job=job, extend_seconds=180)
+
+    return WorkerFeedIngestResponse(
+        kev_upserted=kev_upserted,
+        epss_upserted=epss_upserted,
+        enrichment_as_of=enrichment_as_of,
+    )
+
+
 @router.post("/jobs/{job_id}/complete")
 async def complete_worker_job(
     job_id: uuid.UUID,
@@ -168,6 +263,7 @@ async def complete_worker_job(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Lease job_id mismatch")
 
     now = dt.datetime.now(dt.timezone.utc)
+    auto_closed = 0
     async with session.begin():
         if lease.tenant_id is not None:
             await set_tenant_context(session, lease.tenant_id)
@@ -183,13 +279,16 @@ async def complete_worker_job(
             scan_res = await session.execute(select(Scan).where(Scan.id == job.scan_id))
             scan = scan_res.scalar_one_or_none()
             if scan is not None:
+                if scan.enrichment_as_of is None:
+                    scan.enrichment_as_of = await get_latest_enrichment_timestamp(session)
+                auto_closed = await run_coverage_safe_auto_closure(session, scan=scan)
                 scan.status = "partial" if payload.partial else "completed"
                 scan.completed_at = now
                 if payload.error_summary:
                     scan.error_summary = payload.error_summary
                 await session.flush()
 
-    return {"status": "completed", "job_id": str(job_id)}
+    return {"status": "completed", "job_id": str(job_id), "auto_closed_findings": auto_closed}
 
 
 @router.post("/jobs/{job_id}/fail")

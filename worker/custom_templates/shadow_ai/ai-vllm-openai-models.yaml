@@ -1,0 +1,42 @@
+id: ai-vllm-openai-models
+
+info:
+  name: Unauthenticated vLLM OpenAI-Compatible Inference Endpoint Exposure
+  author: project-strata
+  severity: high
+  description: >
+    Detects an unauthenticated vLLM OpenAI-compatible model listing endpoint
+    at /v1/models indicating an exposed self-hosted LLM inference service.
+  tags: shadow-ai,ai,vllm,openai,exposure,unauth
+  classification:
+    cwe-id: CWE-306
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/v1/models"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: header
+        words:
+          - "application/json"
+
+      - type: word
+        part: body
+        condition: and
+        words:
+          - '"object":"list"'
+          - '"owned_by":"vllm"'
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - '"id"\s*:\s*"([^"]{1,120})"'

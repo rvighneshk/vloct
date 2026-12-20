@@ -172,7 +172,9 @@ async def test_end_to_end_demo_target_scan_rls_and_crypto(api_client: httpx.Asyn
     assert "nuclei" in tool_names
     for tr in final_scan["tool_runs"]:
         assert tr["tool_version"] != "unknown"
-        assert len(tr["targets_attempted"]) >= 1
+        assert len(tr["targets_attempted"]) + len(tr["targets_skipped_json"]) >= 1
+        if tr["tool_name"] in ("httpx", "nuclei"):
+            assert len(tr["targets_attempted"]) >= 1
 
     # 5. Verify basic JSON summary output
     summary_resp = await api_client.get(f"/api/v1/scans/{scan_id}/summary", headers=alpha_headers)
