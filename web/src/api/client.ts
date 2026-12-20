@@ -1,6 +1,8 @@
 export interface AuthUser {
   user_id: string;
   tenant_id: string;
+  tenant_name?: string | null;
+  tenant_slug?: string | null;
   email: string;
   role: "admin" | "auditor";
 }
@@ -81,9 +83,20 @@ export interface FindingItem {
   epss_percentile: number | null;
 }
 
+export interface RegulatoryMappingTag {
+  framework_name: string;
+  provision_code: string;
+  legal_status: "existing_law" | "published_policy" | "proposed_legislation";
+  effective_date?: string | null;
+  rationale?: string;
+}
+
 export interface FindingDetail extends FindingItem {
+  scan_id?: string | null;
+  scan_triage_status?: string | null;
   llm_explanation_json: {
     source?: string;
+    scan_id?: string;
     explanation?: string;
     remediation?: string;
     governance_note?: string;
@@ -91,6 +104,11 @@ export interface FindingDetail extends FindingItem {
     model_name?: string;
     validated_at?: string;
   } | null;
+  redacted_evidence_snippet?: Record<string, unknown> | null;
+  regulatory_mappings?: RegulatoryMappingTag[];
+  deterministic_explanation?: string | null;
+  deterministic_remediation?: string | null;
+  governance_implication?: string | null;
   observations: Array<{
     id: string;
     scan_id: string;
@@ -222,6 +240,16 @@ export interface ScanReportJson {
 
 const TOKEN_STORAGE_KEY = "strata_jwt_token";
 
+export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === "true";
+
+async function loadDemoProvider() {
+  return import("../demo/demoProvider");
+}
+
+function demoDisabledError(): never {
+  throw new Error("Requires a self-hosted STRATA Docker deployment for live execution.");
+}
+
 export function getStoredToken(): string | null {
   return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
 }
@@ -264,6 +292,10 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function login(email: string, password: string): Promise<AuthUser> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoGetMe();
+  }
   const data = await apiFetch<{ access_token: string }>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
@@ -273,10 +305,18 @@ export async function login(email: string, password: string): Promise<AuthUser> 
 }
 
 export async function getMe(): Promise<AuthUser> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoGetMe();
+  }
   return apiFetch<AuthUser>("/api/v1/auth/me");
 }
 
 export async function listScopes(): Promise<ScopeItem[]> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoListScopes();
+  }
   return apiFetch<ScopeItem[]>("/api/v1/scopes");
 }
 
@@ -286,25 +326,35 @@ export async function createScope(payload: {
   proof_method: ScopeItem["proof_method"];
   ttl_hours: number;
 }): Promise<ScopeItem> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch<ScopeItem>("/api/v1/scopes", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export async function verifyScope(scopeId: string): Promise<{ scope_id: string; job_id: string; status: string }> {
+export async function verifyScope(
+  scopeId: string
+): Promise<{ scope_id: string; job_id: string; status: string }> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch(`/api/v1/scopes/${scopeId}/verify`, { method: "POST" });
 }
 
 export async function revokeScope(scopeId: string): Promise<ScopeItem> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch<ScopeItem>(`/api/v1/scopes/${scopeId}/revoke`, { method: "POST" });
 }
 
 export async function listScans(): Promise<ScanItem[]> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoListScans();
+  }
   return apiFetch<ScanItem[]>("/api/v1/scans");
 }
 
 export async function createScan(targets: string[]): Promise<ScanItem> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch<ScanItem>("/api/v1/scans", {
     method: "POST",
     body: JSON.stringify({ targets }),
@@ -312,32 +362,74 @@ export async function createScan(targets: string[]): Promise<ScanItem> {
 }
 
 export async function getScanDetail(scanId: string): Promise<ScanDetail> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoGetScanDetail(scanId);
+  }
   return apiFetch<ScanDetail>(`/api/v1/scans/${scanId}`);
 }
 
 export async function triggerScanTriage(
   scanId: string
 ): Promise<{ scan_id: string; job_id: string; triage_status: string }> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch(`/api/v1/scans/${scanId}/triage`, { method: "POST" });
 }
 
 export async function listScanTriageAudit(scanId: string): Promise<TriageAuditItem[]> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoListScanTriageAudit(scanId);
+  }
   return apiFetch<TriageAuditItem[]>(`/api/v1/scans/${scanId}/triage-audit`);
 }
 
 export async function listFindings(scanId?: string): Promise<FindingItem[]> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoListFindings(scanId);
+  }
   const qs = scanId ? `?scan_id=${encodeURIComponent(scanId)}` : "";
   return apiFetch<FindingItem[]>(`/api/v1/findings${qs}`);
 }
 
-export async function getFindingDetail(findingId: string): Promise<FindingDetail> {
-  return apiFetch<FindingDetail>(`/api/v1/findings/${findingId}`);
+export function formatModelLabel(providerMode?: string | null, modelName?: string | null): string {
+  const provider = (providerMode || "mock").trim();
+  let model = (modelName || "unknown").trim();
+  const prefix = `${provider.toLowerCase()}:`;
+  if (model.toLowerCase().startsWith(prefix)) {
+    model = model.slice(prefix.length).trim();
+  }
+  return `${provider} / ${model || "unknown"}`;
+}
+
+export function formatUtcTimestamp(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+}
+
+export async function getFindingDetail(
+  findingId: string,
+  scanId?: string | null
+): Promise<FindingDetail> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoGetFindingDetail(findingId, scanId);
+  }
+  const qs = scanId ? `?scan_id=${encodeURIComponent(scanId)}` : "";
+  return apiFetch<FindingDetail>(`/api/v1/findings/${findingId}${qs}`);
 }
 
 export async function updateFindingReview(
   findingId: string,
   humanReviewStatus: "pending" | "reviewed" | "accepted_risk" | "false_positive"
 ): Promise<FindingItem> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoUpdateFindingReview(findingId, humanReviewStatus);
+  }
   return apiFetch<FindingItem>(`/api/v1/findings/${findingId}/review`, {
     method: "PATCH",
     body: JSON.stringify({ human_review_status: humanReviewStatus }),
@@ -345,6 +437,10 @@ export async function updateFindingReview(
 }
 
 export async function listAiRegister(): Promise<AiRegisterListResponse> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoListAiRegister();
+  }
   return apiFetch<AiRegisterListResponse>("/api/v1/ai-register");
 }
 
@@ -359,6 +455,7 @@ export async function createAiAsset(payload: {
   approved_use_case?: string;
   governance_status: AiAssetItem["governance_status"];
 }): Promise<AiAssetItem> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch<AiAssetItem>("/api/v1/ai-register", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -376,6 +473,10 @@ export async function updateAiAsset(
     governance_status: AiAssetItem["governance_status"];
   }>
 ): Promise<AiAssetItem> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoUpdateAiAsset(assetId, payload);
+  }
   return apiFetch<AiAssetItem>(`/api/v1/ai-register/${assetId}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
@@ -383,12 +484,18 @@ export async function updateAiAsset(
 }
 
 export async function deleteAiAsset(assetId: string): Promise<void> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   return apiFetch<void>(`/api/v1/ai-register/${assetId}`, { method: "DELETE" });
 }
 
 export async function uploadAiRegisterCsv(
   file: File
-): Promise<{ imported_count: number; rows_skipped: number; errors: Array<{ row_number: number; error: string }> }> {
+): Promise<{
+  imported_count: number;
+  rows_skipped: number;
+  errors: Array<{ row_number: number; error: string }>;
+}> {
+  if (IS_STATIC_DEMO) demoDisabledError();
   const form = new FormData();
   form.append("file", file);
   return apiFetch("/api/v1/ai-register/import-csv", {
@@ -398,10 +505,18 @@ export async function uploadAiRegisterCsv(
 }
 
 export async function fetchScanReportJson(scanId: string): Promise<ScanReportJson> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoFetchScanReportJson(scanId);
+  }
   return apiFetch<ScanReportJson>(`/api/v1/scans/${scanId}/report.json`);
 }
 
 export async function fetchScanReportHtml(scanId: string): Promise<string> {
+  if (IS_STATIC_DEMO) {
+    const demo = await loadDemoProvider();
+    return demo.demoFetchScanReportHtml(scanId);
+  }
   const token = getStoredToken();
   const headers = new Headers();
   if (token) {

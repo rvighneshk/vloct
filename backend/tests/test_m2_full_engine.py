@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.db.models import Finding, FindingObservation, Scan
+from app.db.models import Finding, FindingObservation, Scan, ScopeAuthorization
 from app.db.session import session_scope, set_tenant_context
 from app.schemas.worker import (
     FindingIngest,
@@ -61,7 +61,7 @@ async def _login(client: httpx.AsyncClient, email: str, password: str) -> str:
     return str(resp.json()["access_token"])
 
 
-async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str]) -> str:
     resp = await client.post(
         "/api/v1/scopes",
         headers=headers,
@@ -74,6 +74,7 @@ async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str])
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["verification_status"] == "verified"
+    return str(resp.json()["id"])
 
 
 async def _run_and_wait_scan(
@@ -398,81 +399,102 @@ async def test_full_m2_demo_target_pipeline_coverage_and_deduplication(
     """
     alpha_token = await _login(api_client, "admin@alpha.local", "AlphaAdminPassword123!")
     headers = {"Authorization": f"Bearer {alpha_token}"}
-    await _ensure_demo_scope(client=api_client, headers=headers)
+    scope_id = await _ensure_demo_scope(client=api_client, headers=headers)
+    created_scan_ids: list[str] = []
 
-    # --- Live Scan 1 ---
-    scan1 = await _run_and_wait_scan(api_client, headers)
-    assert scan1["status"] in ("completed", "partial"), f"Scan 1 failed: {scan1}"
-    scan1_id = scan1["id"]
+    try:
+        # --- Live Scan 1 ---
+        scan1 = await _run_and_wait_scan(api_client, headers)
+        assert scan1["status"] in ("completed", "partial"), f"Scan 1 failed: {scan1}"
+        scan1_id = scan1["id"]
+        created_scan_ids.append(scan1_id)
 
-    tool_runs_by_name = {tr["tool_name"]: tr for tr in scan1["tool_runs"]}
-    assert EXPECTED_M2_TOOLS.issubset(tool_runs_by_name.keys()), (
-        f"Missing M2 ToolRuns: {EXPECTED_M2_TOOLS - set(tool_runs_by_name.keys())}"
-    )
-
-    for tool_name in EXPECTED_M2_TOOLS:
-        tr = tool_runs_by_name[tool_name]
-        assert tr["tool_version"] != "unknown", f"Unknown tool_version for {tool_name}"
-
-    # Verify canonical SkipReasons on passive recon & email audit under DEMO_MODE=true
-    sub_skips = tool_runs_by_name["subfinder"]["targets_skipped_json"]
-    assert any(s.get("reason") == "mode_passive_recon_disabled" for s in sub_skips), sub_skips
-
-    dmarc_skips = tool_runs_by_name["checkdmarc"]["targets_skipped_json"]
-    assert any(s.get("reason") == "non_fqdn_demo_host" for s in dmarc_skips), dmarc_skips
-
-    # Verify dnsx resolved demo-target, cdncheck exited 0, naabu discovered port 3000 in TCP connect mode
-    assert "demo-target" in tool_runs_by_name["dnsx"]["targets_attempted"]
-    assert tool_runs_by_name["dnsx"]["exit_status"] == 0
-    assert tool_runs_by_name["cdncheck"]["exit_status"] == 0
-    assert len(tool_runs_by_name["naabu"]["targets_attempted"]) >= 1
-    assert tool_runs_by_name["naabu"]["exit_status"] == 0
-    assert scan1["status"] == "completed", f"Expected completed status, got: {scan1}"
-
-    # Verify Shadow AI templates are registered in Nuclei's executed_check_ids_json
-    nuclei_checks = set(tool_runs_by_name["nuclei"]["executed_check_ids_json"])
-    assert EXPECTED_SHADOW_AI_TEMPLATES.issubset(nuclei_checks), (
-        f"Missing Shadow AI templates in Nuclei run: {EXPECTED_SHADOW_AI_TEMPLATES - nuclei_checks}"
-    )
-
-    # Verify Scan 1 summary has enrichment_as_of, discovered assets (dns, tcp:3000, http:3000), and findings
-    summary1_resp = await api_client.get(f"/api/v1/scans/{scan1_id}/summary", headers=headers)
-    assert summary1_resp.status_code == 200, summary1_resp.text
-    summary1 = summary1_resp.json()
-    assert summary1["enrichment_as_of"] is not None
-    assert summary1["total_findings"] >= 1
-    assert any(a["hostname"] == "demo-target" and a["scheme"] == "tcp" and a["port"] == 3000 for a in summary1["assets"])
-    assert any(a["hostname"] == "demo-target" and a["scheme"] == "http" and a["port"] == 3000 for a in summary1["assets"])
-
-    scan1_finding_ids_by_fp = {
-        f["dedup_fingerprint"]: f["id"] for f in summary1["findings"]
-    }
-    assert len(scan1_finding_ids_by_fp) >= 1
-
-    # --- Live Scan 2 (Verify Deterministic Deduplication onto Identical Finding.id) ---
-    scan2 = await _run_and_wait_scan(api_client, headers)
-    assert scan2["status"] in ("completed", "partial"), f"Scan 2 failed: {scan2}"
-    scan2_id = scan2["id"]
-
-    summary2_resp = await api_client.get(f"/api/v1/scans/{scan2_id}/summary", headers=headers)
-    assert summary2_resp.status_code == 200, summary2_resp.text
-    summary2 = summary2_resp.json()
-    scan2_finding_ids_by_fp = {
-        f["dedup_fingerprint"]: f["id"] for f in summary2["findings"]
-    }
-
-    # Every finding observed in both scans must retain the exact same stable Finding.id
-    common_fps = set(scan1_finding_ids_by_fp.keys()) & set(scan2_finding_ids_by_fp.keys())
-    assert len(common_fps) >= 1
-    for fp in common_fps:
-        assert scan1_finding_ids_by_fp[fp] == scan2_finding_ids_by_fp[fp]
-
-        # And each stable Finding must have distinct FindingObservation rows for scan1 and scan2
-        detail_resp = await api_client.get(
-            f"/api/v1/findings/{scan2_finding_ids_by_fp[fp]}",
-            headers=headers,
+        tool_runs_by_name = {tr["tool_name"]: tr for tr in scan1["tool_runs"]}
+        assert EXPECTED_M2_TOOLS.issubset(tool_runs_by_name.keys()), (
+            f"Missing M2 ToolRuns: {EXPECTED_M2_TOOLS - set(tool_runs_by_name.keys())}"
         )
-        assert detail_resp.status_code == 200
-        obs_scan_ids = {o["scan_id"] for o in detail_resp.json()["observations"]}
-        assert scan1_id in obs_scan_ids
-        assert scan2_id in obs_scan_ids
+
+        for tool_name in EXPECTED_M2_TOOLS:
+            tr = tool_runs_by_name[tool_name]
+            assert tr["tool_version"] != "unknown", f"Unknown tool_version for {tool_name}"
+
+        # Verify canonical SkipReasons on passive recon & email audit under DEMO_MODE=true
+        sub_skips = tool_runs_by_name["subfinder"]["targets_skipped_json"]
+        assert any(s.get("reason") == "mode_passive_recon_disabled" for s in sub_skips), sub_skips
+
+        dmarc_skips = tool_runs_by_name["checkdmarc"]["targets_skipped_json"]
+        assert any(s.get("reason") == "non_fqdn_demo_host" for s in dmarc_skips), dmarc_skips
+
+        # Verify dnsx resolved demo-target, cdncheck exited 0, naabu discovered port 3000 in TCP connect mode
+        assert "demo-target" in tool_runs_by_name["dnsx"]["targets_attempted"]
+        assert tool_runs_by_name["dnsx"]["exit_status"] == 0
+        assert tool_runs_by_name["cdncheck"]["exit_status"] == 0
+        assert len(tool_runs_by_name["naabu"]["targets_attempted"]) >= 1
+        assert tool_runs_by_name["naabu"]["exit_status"] == 0
+        assert scan1["status"] == "completed", f"Expected completed status, got: {scan1}"
+
+        # Verify Shadow AI templates are registered in Nuclei's executed_check_ids_json
+        nuclei_checks = set(tool_runs_by_name["nuclei"]["executed_check_ids_json"])
+        assert EXPECTED_SHADOW_AI_TEMPLATES.issubset(nuclei_checks), (
+            f"Missing Shadow AI templates in Nuclei run: {EXPECTED_SHADOW_AI_TEMPLATES - nuclei_checks}"
+        )
+
+        # Verify Scan 1 summary has enrichment_as_of, discovered assets (dns, tcp:3000, http:3000), and findings
+        summary1_resp = await api_client.get(f"/api/v1/scans/{scan1_id}/summary", headers=headers)
+        assert summary1_resp.status_code == 200, summary1_resp.text
+        summary1 = summary1_resp.json()
+        assert summary1["enrichment_as_of"] is not None
+        assert summary1["total_findings"] >= 1
+        assert any(a["hostname"] == "demo-target" and a["scheme"] == "tcp" and a["port"] == 3000 for a in summary1["assets"])
+        assert any(a["hostname"] == "demo-target" and a["scheme"] == "http" and a["port"] == 3000 for a in summary1["assets"])
+
+        scan1_finding_ids_by_fp = {
+            f["dedup_fingerprint"]: f["id"] for f in summary1["findings"]
+        }
+        assert len(scan1_finding_ids_by_fp) >= 1
+
+        # --- Live Scan 2 (Verify Deterministic Deduplication onto Identical Finding.id) ---
+        scan2 = await _run_and_wait_scan(api_client, headers)
+        assert scan2["status"] in ("completed", "partial"), f"Scan 2 failed: {scan2}"
+        scan2_id = scan2["id"]
+        created_scan_ids.append(scan2_id)
+
+        summary2_resp = await api_client.get(f"/api/v1/scans/{scan2_id}/summary", headers=headers)
+        assert summary2_resp.status_code == 200, summary2_resp.text
+        summary2 = summary2_resp.json()
+        scan2_finding_ids_by_fp = {
+            f["dedup_fingerprint"]: f["id"] for f in summary2["findings"]
+        }
+
+        # Every finding observed in both scans must retain the exact same stable Finding.id
+        common_fps = set(scan1_finding_ids_by_fp.keys()) & set(scan2_finding_ids_by_fp.keys())
+        assert len(common_fps) >= 1
+        for fp in common_fps:
+            assert scan1_finding_ids_by_fp[fp] == scan2_finding_ids_by_fp[fp]
+
+            # And each stable Finding must have distinct FindingObservation rows for scan1 and scan2
+            detail_resp = await api_client.get(
+                f"/api/v1/findings/{scan2_finding_ids_by_fp[fp]}",
+                headers=headers,
+            )
+            assert detail_resp.status_code == 200
+            obs_scan_ids = {o["scan_id"] for o in detail_resp.json()["observations"]}
+            assert scan1_id in obs_scan_ids
+            assert scan2_id in obs_scan_ids
+    finally:
+        async with session_scope() as session:
+            await set_tenant_context(session, TENANT_ALPHA_ID)
+            for sid in created_scan_ids:
+                s_obj = (
+                    await session.execute(select(Scan).where(Scan.id == uuid.UUID(sid)))
+                ).scalar_one_or_none()
+                if s_obj is not None:
+                    await session.delete(s_obj)
+            sc_obj = (
+                await session.execute(
+                    select(ScopeAuthorization).where(ScopeAuthorization.id == uuid.UUID(scope_id))
+                )
+            ).scalar_one_or_none()
+            if sc_obj is not None:
+                await session.delete(sc_obj)
+            await session.flush()

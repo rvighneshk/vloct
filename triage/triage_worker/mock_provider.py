@@ -95,4 +95,8 @@ def generate_mock_proposals(
             }
         )
 
-    return "mock", f"mock:{model_name}", proposals
+    clean_model = model_name.strip()
+    if clean_model.lower().startswith("mock:"):
+        clean_model = clean_model.split(":", 1)[1].strip()
+    clean_model = clean_model or "qwen2.5-14b-instruct"
+    return "mock", clean_model, proposals

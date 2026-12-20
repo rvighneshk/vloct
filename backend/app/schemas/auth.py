@@ -29,5 +29,7 @@ class TokenResponse(BaseModel):
 class UserMeResponse(BaseModel):
     user_id: uuid.UUID
     tenant_id: uuid.UUID
+    tenant_name: str | None = None
+    tenant_slug: str | None = None
     email: str
     role: str

@@ -4,7 +4,7 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +31,7 @@ from app.schemas.scans import (
 )
 from app.schemas.triage import TriageAuditLogResponse, TriageEnqueueResponse
 from app.security.auth import CurrentUser, get_current_user, require_admin
-from app.security.scope import DEMO_TARGET_HOST, hostname_matches_scope, normalize_hostname
+from app.security.scope import DEMO_TARGET_HOSTS, hostname_matches_scope, normalize_hostname
 
 router = APIRouter(prefix="/api/v1/scans", tags=["scans"])
 
@@ -83,15 +83,16 @@ async def create_scan(
         t = normalize_hostname(raw)
         if not t:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty target provided")
-        if settings.DEMO_MODE and t != DEMO_TARGET_HOST:
+        if settings.DEMO_MODE and t not in DEMO_TARGET_HOSTS:
+            allowed_list = ", ".join(sorted(DEMO_TARGET_HOSTS))
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"DEMO_MODE=true strictly allows only '{DEMO_TARGET_HOST}'; target '{t}' rejected",
+                detail=f"DEMO_MODE=true strictly allows only [{allowed_list}]; target '{t}' rejected",
             )
-        if not settings.DEMO_MODE and t == DEMO_TARGET_HOST:
+        if not settings.DEMO_MODE and t in DEMO_TARGET_HOSTS:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="demo-target cannot be scanned when DEMO_MODE=false",
+                detail=f"Demo target '{t}' cannot be scanned when DEMO_MODE=false",
             )
         if t not in normalized_targets:
             normalized_targets.append(t)
@@ -341,10 +342,16 @@ async def get_scan_summary(
 )
 async def enqueue_scan_triage(
     scan_id: uuid.UUID,
+    force: bool = Query(default=False),
     user: CurrentUser = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ) -> TriageEnqueueResponse:
-    """Trigger optional Sovereign LLM / Mock triage explanation job for a completed scan."""
+    """Trigger optional Sovereign LLM / Mock triage explanation job for a completed scan.
+
+    Idempotent by default: if every finding observed in this scan already has an accepted
+    triage record (or a triage job is already active), returns without enqueueing duplicates
+    unless `force=true` is explicitly requested.
+    """
     now = dt.datetime.now(dt.timezone.utc)
     try:
         async with session.begin():
@@ -374,6 +381,38 @@ async def enqueue_scan_triage(
                     triage_status=scan.triage_status,
                 )
 
+            if not force and scan.triage_status == "completed":
+                obs_fids_res = await session.execute(
+                    select(func.distinct(FindingObservation.finding_id)).where(
+                        FindingObservation.scan_id == scan.id
+                    )
+                )
+                observed_fids = set(obs_fids_res.scalars().all())
+                accepted_fids_res = await session.execute(
+                    select(func.distinct(TriageAuditLog.finding_id)).where(
+                        TriageAuditLog.scan_id == scan.id,
+                        TriageAuditLog.validation_outcome == "accepted",
+                        TriageAuditLog.finding_id.is_not(None),
+                    )
+                )
+                accepted_fids = set(accepted_fids_res.scalars().all())
+                if observed_fids.issubset(accepted_fids):
+                    last_job_res = await session.execute(
+                        select(JobQueue)
+                        .where(
+                            JobQueue.scan_id == scan.id,
+                            JobQueue.job_type == "triage",
+                        )
+                        .order_by(JobQueue.created_at.desc())
+                        .limit(1)
+                    )
+                    last_job = last_job_res.scalar_one_or_none()
+                    return TriageEnqueueResponse(
+                        scan_id=scan.id,
+                        job_id=last_job.id if last_job is not None else scan.id,
+                        triage_status="completed",
+                    )
+
             job = JobQueue(
                 id=uuid.uuid4(),
                 tenant_id=user.tenant_id,
@@ -385,6 +424,7 @@ async def enqueue_scan_triage(
                     "scan_id": str(scan.id),
                     "requested_by_user_id": str(user.user_id),
                     "requested_at": now.isoformat(),
+                    "force": force,
                 },
                 status="queued",
             )
@@ -402,6 +442,14 @@ async def enqueue_scan_triage(
         job_id=job.id,
         triage_status="queued",
     )
+
+
+def _clean_model_name(provider_mode: str, model_name: str) -> str:
+    prefix = f"{provider_mode.strip().lower()}:"
+    cleaned = model_name.strip()
+    if cleaned.lower().startswith(prefix):
+        cleaned = cleaned.split(":", 1)[1].strip()
+    return cleaned or model_name
 
 
 @router.get("/{scan_id}/triage-audit", response_model=list[TriageAuditLogResponse])
@@ -430,7 +478,7 @@ async def list_scan_triage_audit(
             finding_id=r.finding_id,
             claimed_finding_id_raw=r.claimed_finding_id_raw,
             provider_mode=r.provider_mode,
-            model_name=r.model_name,
+            model_name=_clean_model_name(r.provider_mode, r.model_name),
             prompt_nonce=r.prompt_nonce,
             redaction_counts_json=r.redaction_counts_json,
             validation_outcome=r.validation_outcome,

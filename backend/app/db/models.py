@@ -333,6 +333,7 @@ class TriageAuditLog(Base):
     redaction_counts_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     validation_outcome: Mapped[str] = mapped_column(String(32), nullable=False)
     rejection_reasons_json: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    explanation_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

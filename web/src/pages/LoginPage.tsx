@@ -26,23 +26,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 py-8">
+      <div className="w-full max-w-md rounded-lg border border-[#E2E8F0] bg-white p-8">
         <div className="mb-6">
-          <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-300 border border-indigo-500/30">
-            Project Strata v1.0 &bull; Malaysia
+          <div className="flex items-center gap-2">
+            <span className="font-display inline-flex items-center rounded bg-[#1E3A8A] px-2.5 py-0.5 text-xs font-bold tracking-wider text-white">
+              STRATA
+            </span>
+            <span className="rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#334155]">
+              Malaysia v1.0 Assurance
+            </span>
           </div>
-          <h1 className="mt-3 text-2xl font-bold text-white">
-            Sovereign Cyber &amp; AI Governance
+          <h1 className="mt-4 font-display text-2xl font-bold text-[#0F172A]">
+            Sovereign Cybersecurity &amp; AI Governance
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Sign in with your tenant auditor or administrator credentials.
+          <p className="mt-1 text-[13px] text-[#475569]">
+            Sign in with your tenant administrator or external auditor credentials.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1" htmlFor="email">
+            <label
+              className="block text-xs font-semibold text-[#0F172A] mb-1.5"
+              htmlFor="email"
+            >
               Email Address
             </label>
             <input
@@ -51,12 +59,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-[13px] text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1" htmlFor="password">
+            <label
+              className="block text-xs font-semibold text-[#0F172A] mb-1.5"
+              htmlFor="password"
+            >
               Password
             </label>
             <input
@@ -65,12 +76,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-[13px] text-[#0F172A] focus:border-[#1E3A8A] focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
               {error}
             </div>
           )}
@@ -78,16 +89,26 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="w-full rounded-md bg-[#1E3A8A] py-2.5 text-[13px] font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 transition"
           >
             {loading ? "Authenticating..." : "Sign In"}
           </button>
         </form>
 
-        <div className="mt-6 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">
-          <div className="font-semibold text-slate-300 mb-1">Local Demo Credentials</div>
-          <div>Admin: <code>admin@alpha.local</code> / <code>AlphaAdminPassword123!</code></div>
-          <div>Auditor: <code>auditor@alpha.local</code> / <code>AlphaAuditorPassword123!</code></div>
+        <div className="mt-6 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs text-[#475569]">
+          <div className="font-semibold text-[#0F172A] mb-1.5">Local Demo Credentials</div>
+          <div className="space-y-1">
+            <div>
+              Admin:{" "}
+              <code className="font-mono text-[11px] text-[#0F172A]">admin@alpha.local</code> /{" "}
+              <code className="font-mono text-[11px] text-[#0F172A]">AlphaAdminPassword123!</code>
+            </div>
+            <div>
+              Auditor:{" "}
+              <code className="font-mono text-[11px] text-[#0F172A]">auditor@alpha.local</code> /{" "}
+              <code className="font-mono text-[11px] text-[#0F172A]">AlphaAuditorPassword123!</code>
+            </div>
+          </div>
         </div>
       </div>
     </div>

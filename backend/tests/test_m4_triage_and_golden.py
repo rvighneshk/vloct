@@ -8,8 +8,11 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy import select
 
 from app.config import get_settings
+from app.db.models import Scan, ScopeAuthorization
+from app.db.session import session_scope, set_tenant_context
 from app.security.redaction import format_untrusted_evidence_xml
 from app.security.worker_hmac import issue_lease_token
 from app.services.catalog_seed import find_prohibited_legal_phrases
@@ -22,6 +25,7 @@ from app.services.triage_validator import (
 
 GOLDEN_FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "golden_50_cases.json"
 WEB_BASE_URL = os.environ.get("WEB_BASE_URL", "http://172.28.1.40:8080").rstrip("/")
+TENANT_ALPHA_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 
 
 def _load_golden_cases() -> list[dict]:
@@ -40,12 +44,16 @@ async def _login(client: httpx.AsyncClient, email: str, password: str) -> str:
     return str(resp.json()["access_token"])
 
 
-async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+async def _ensure_demo_scope(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    domain: str = "demo-target",
+) -> str:
     resp = await client.post(
         "/api/v1/scopes",
         headers=headers,
         json={
-            "asset_or_domain": "demo-target",
+            "asset_or_domain": domain,
             "include_subdomains": False,
             "proof_method": "demo_mode",
             "ttl_hours": 24,
@@ -53,6 +61,7 @@ async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str])
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["verification_status"] == "verified"
+    return str(resp.json()["id"])
 
 
 @pytest.mark.parametrize("case", GOLDEN_CASES, ids=[c["id"] for c in GOLDEN_CASES])
@@ -284,109 +293,200 @@ async def test_m4_end_to_end_demo_target_scan_triage_and_hybrid_report(
     alpha_headers = {"Authorization": f"Bearer {alpha_admin}"}
     beta_headers = {"Authorization": f"Bearer {beta_admin}"}
 
-    await _ensure_demo_scope(api_client, alpha_headers)
+    created_scope_ids: list[str] = []
+    created_scan_ids: list[str] = []
 
-    # 1. Run live demo-target scan via scanner-worker
-    create_resp = await api_client.post(
-        "/api/v1/scans",
-        headers=alpha_headers,
-        json={"targets": ["demo-target"]},
-    )
-    assert create_resp.status_code == 201, create_resp.text
-    scan_id = create_resp.json()["id"]
+    try:
+        created_scope_ids.append(await _ensure_demo_scope(api_client, alpha_headers, "demo-target"))
 
-    scan_body = None
-    for _ in range(90):
-        poll = await api_client.get(f"/api/v1/scans/{scan_id}", headers=alpha_headers)
-        assert poll.status_code == 200
-        body = poll.json()
-        if body["status"] in ("completed", "partial", "failed"):
-            scan_body = body
-            break
-        await asyncio.sleep(2.0)
+        # 1. Run live demo-target scan via scanner-worker
+        create_resp = await api_client.post(
+            "/api/v1/scans",
+            headers=alpha_headers,
+            json={"targets": ["demo-target"]},
+        )
+        assert create_resp.status_code == 201, create_resp.text
+        scan_id = create_resp.json()["id"]
+        created_scan_ids.append(scan_id)
 
-    assert scan_body is not None, f"Scan {scan_id} timed out"
-    assert scan_body["status"] in ("completed", "partial"), scan_body
-    assert scan_body["triage_status"] == "not_requested"
+        scan_body = None
+        for _ in range(90):
+            poll = await api_client.get(f"/api/v1/scans/{scan_id}", headers=alpha_headers)
+            assert poll.status_code == 200
+            body = poll.json()
+            if body["status"] in ("completed", "partial", "failed"):
+                scan_body = body
+                break
+            await asyncio.sleep(2.0)
 
-    # Tenant Beta must NOT be able to trigger triage or view triage audit (RLS)
-    assert (
-        await api_client.post(f"/api/v1/scans/{scan_id}/triage", headers=beta_headers)
-    ).status_code == 404
-    assert (
-        await api_client.get(f"/api/v1/scans/{scan_id}/triage-audit", headers=beta_headers)
-    ).status_code == 404
+        assert scan_body is not None, f"Scan {scan_id} timed out"
+        assert scan_body["status"] in ("completed", "partial"), scan_body
+        assert scan_body["triage_status"] == "not_requested"
 
-    # 2. Trigger optional triage job for Tenant Alpha's completed scan
-    triage_resp = await api_client.post(
-        f"/api/v1/scans/{scan_id}/triage",
-        headers=alpha_headers,
-    )
-    assert triage_resp.status_code == 202, triage_resp.text
-    assert triage_resp.json()["triage_status"] == "queued"
+        # Tenant Beta must NOT be able to trigger triage or view triage audit (RLS)
+        assert (
+            await api_client.post(f"/api/v1/scans/{scan_id}/triage", headers=beta_headers)
+        ).status_code == 404
+        assert (
+            await api_client.get(f"/api/v1/scans/{scan_id}/triage-audit", headers=beta_headers)
+        ).status_code == 404
 
-    # 3. Poll until air-gapped triage-worker completes triage
-    triaged_scan = None
-    for _ in range(45):
-        poll = await api_client.get(f"/api/v1/scans/{scan_id}", headers=alpha_headers)
-        assert poll.status_code == 200
-        body = poll.json()
-        if body["triage_status"] in ("completed", "fallback_deterministic"):
-            triaged_scan = body
-            break
-        await asyncio.sleep(1.0)
+        # 2. Trigger optional triage job for Tenant Alpha's completed scan
+        triage_resp = await api_client.post(
+            f"/api/v1/scans/{scan_id}/triage",
+            headers=alpha_headers,
+        )
+        assert triage_resp.status_code == 202, triage_resp.text
+        assert triage_resp.json()["triage_status"] == "queued"
 
-    assert triaged_scan is not None, f"Triage for scan {scan_id} did not complete in 45s"
-    assert triaged_scan["triage_status"] == "completed", triaged_scan
+        # 3. Poll until air-gapped triage-worker completes triage
+        triaged_scan = None
+        for _ in range(45):
+            poll = await api_client.get(f"/api/v1/scans/{scan_id}", headers=alpha_headers)
+            assert poll.status_code == 200
+            body = poll.json()
+            if body["triage_status"] in ("completed", "fallback_deterministic"):
+                triaged_scan = body
+                break
+            await asyncio.sleep(1.0)
 
-    # 4. Verify triage_audit_log records
-    audit_resp = await api_client.get(
-        f"/api/v1/scans/{scan_id}/triage-audit",
-        headers=alpha_headers,
-    )
-    assert audit_resp.status_code == 200, audit_resp.text
-    audits = audit_resp.json()
-    assert len(audits) >= 1
-    assert any(a["validation_outcome"] == "accepted" for a in audits)
-    assert all(a["provider_mode"] == "mock" for a in audits)
+        assert triaged_scan is not None, f"Triage for scan {scan_id} did not complete in 45s"
+        assert triaged_scan["triage_status"] == "completed", triaged_scan
 
-    # 5. Verify hybrid provenance-badged JSON & HTML reports
-    rep_json_resp = await api_client.get(
-        f"/api/v1/scans/{scan_id}/report.json",
-        headers=alpha_headers,
-    )
-    assert rep_json_resp.status_code == 200, rep_json_resp.text
-    report = rep_json_resp.json()
+        # 4. Verify triage_audit_log records (strictly 1 row per finding + clean model name)
+        findings_resp = await api_client.get(
+            f"/api/v1/findings?scan_id={scan_id}",
+            headers=alpha_headers,
+        )
+        assert findings_resp.status_code == 200
+        scan_findings = findings_resp.json()
+        assert len(scan_findings) >= 1
 
-    assert report["provenance"]["generation_mode"] == "hybrid_llm_validated"
-    assert report["provenance"]["llm_used"] is True
-    assert report["provenance"]["triage_status"] == "completed"
-    assert len(report["findings"]) >= 1
+        audit_resp = await api_client.get(
+            f"/api/v1/scans/{scan_id}/triage-audit",
+            headers=alpha_headers,
+        )
+        assert audit_resp.status_code == 200, audit_resp.text
+        audits = audit_resp.json()
+        assert len(audits) == len(scan_findings)
+        assert all(a["validation_outcome"] == "accepted" for a in audits)
+        assert all(a["provider_mode"] == "mock" for a in audits)
+        assert all(not a["model_name"].startswith("mock:") for a in audits)
 
-    validated_findings = [
-        f
-        for f in report["findings"]
-        if f["tier_2_security_interpretation"]["source"] == "llm_validated"
-    ]
-    assert len(validated_findings) >= 1
-    first_validated = validated_findings[0]
-    assert first_validated["tier_2_security_interpretation"]["llm_provenance"]["provider_mode"] == "mock"
-    assert first_validated["tier_2_security_interpretation"]["provenance_badge"].startswith(
-        "LLM Validated (mock:"
-    )
+        # Idempotency check: re-requesting triage without force=true must NOT duplicate audit rows
+        triage_again = await api_client.post(
+            f"/api/v1/scans/{scan_id}/triage",
+            headers=alpha_headers,
+        )
+        assert triage_again.status_code == 202
+        assert triage_again.json()["triage_status"] == "completed"
+        audits_after = (
+            await api_client.get(f"/api/v1/scans/{scan_id}/triage-audit", headers=alpha_headers)
+        ).json()
+        assert len(audits_after) == len(scan_findings)
 
-    rep_html_resp = await api_client.get(
-        f"/api/v1/scans/{scan_id}/report.html",
-        headers=alpha_headers,
-    )
-    assert rep_html_resp.status_code == 200
-    html_text = rep_html_resp.text
-    assert "hybrid_llm_validated" in html_text
-    assert "Yes (Validated Hybrid)" in html_text
-    assert "LLM Validated (mock:" in html_text
+        # 5. Verify scan-scoped Finding Details returns LLM explanation for triaged scan,
+        #    and ZERO LLM explanation for a separate deterministic (not_requested) scan!
+        first_finding_id = scan_findings[0]["id"]
+        triaged_detail_resp = await api_client.get(
+            f"/api/v1/findings/{first_finding_id}?scan_id={scan_id}",
+            headers=alpha_headers,
+        )
+        assert triaged_detail_resp.status_code == 200
+        triaged_detail = triaged_detail_resp.json()
+        assert triaged_detail["llm_explanation_json"] is not None
+        assert triaged_detail["llm_explanation_json"]["scan_id"] == scan_id
+        assert not triaged_detail["llm_explanation_json"]["model_name"].startswith("mock:")
 
-    # Zero prohibited conclusive legal verdict phrases in EITHER JSON or HTML
-    assert find_prohibited_legal_phrases(json.dumps(report, ensure_ascii=False)) == []
-    assert find_prohibited_legal_phrases(html_text) == []
-    assert find_all_prohibited_legal_verdicts(json.dumps(report, ensure_ascii=False)) == []
-    assert find_all_prohibited_legal_verdicts(html_text) == []
+        # Run a fresh deterministic scan (never triaged) and confirm ZERO bleeding
+        det_create = await api_client.post(
+            "/api/v1/scans",
+            headers=alpha_headers,
+            json={"targets": ["demo-target"]},
+        )
+        assert det_create.status_code == 201, det_create.text
+        det_scan_id = det_create.json()["id"]
+        created_scan_ids.append(det_scan_id)
+
+        det_scan = None
+        for _ in range(90):
+            poll = await api_client.get(f"/api/v1/scans/{det_scan_id}", headers=alpha_headers)
+            assert poll.status_code == 200
+            body = poll.json()
+            if body["status"] in ("completed", "partial", "failed"):
+                det_scan = body
+                break
+            await asyncio.sleep(2.0)
+        assert det_scan is not None and det_scan["triage_status"] == "not_requested"
+
+        det_detail_resp = await api_client.get(
+            f"/api/v1/findings/{first_finding_id}?scan_id={det_scan_id}",
+            headers=alpha_headers,
+        )
+        assert det_detail_resp.status_code == 200
+        det_detail = det_detail_resp.json()
+        assert det_detail["scan_triage_status"] == "not_requested"
+        assert det_detail["llm_explanation_json"] is None, (
+            "Deterministic scan leaked LLM triage explanation from an earlier triaged scan!"
+        )
+
+        # 6. Verify hybrid provenance-badged JSON & HTML reports
+        rep_json_resp = await api_client.get(
+            f"/api/v1/scans/{scan_id}/report.json",
+            headers=alpha_headers,
+        )
+        assert rep_json_resp.status_code == 200, rep_json_resp.text
+        report = rep_json_resp.json()
+
+        assert report["provenance"]["generation_mode"] == "hybrid_llm_validated"
+        assert report["provenance"]["llm_used"] is True
+        assert report["provenance"]["triage_status"] == "completed"
+        assert len(report["findings"]) >= 1
+
+        validated_findings = [
+            f
+            for f in report["findings"]
+            if f["tier_2_security_interpretation"]["source"] == "llm_validated"
+        ]
+        assert len(validated_findings) >= 1
+        first_validated = validated_findings[0]
+        assert first_validated["tier_2_security_interpretation"]["llm_provenance"]["provider_mode"] == "mock"
+        assert first_validated["tier_2_security_interpretation"]["provenance_badge"].startswith(
+            "LLM Validated (mock / "
+        )
+        assert "mock: mock:" not in first_validated["tier_2_security_interpretation"]["provenance_badge"]
+
+        rep_html_resp = await api_client.get(
+            f"/api/v1/scans/{scan_id}/report.html",
+            headers=alpha_headers,
+        )
+        assert rep_html_resp.status_code == 200
+        html_text = rep_html_resp.text
+        assert "hybrid_llm_validated" in html_text
+        assert "Yes (Validated Hybrid)" in html_text
+        assert "LLM Validated (mock / " in html_text
+        assert "mock: mock:" not in html_text
+
+        # Zero prohibited conclusive legal verdict phrases in EITHER JSON or HTML
+        assert find_prohibited_legal_phrases(json.dumps(report, ensure_ascii=False)) == []
+        assert find_prohibited_legal_phrases(html_text) == []
+        assert find_all_prohibited_legal_verdicts(json.dumps(report, ensure_ascii=False)) == []
+        assert find_all_prohibited_legal_verdicts(html_text) == []
+    finally:
+        async with session_scope() as session:
+            await set_tenant_context(session, TENANT_ALPHA_ID)
+            for sid in created_scan_ids:
+                s_obj = (
+                    await session.execute(select(Scan).where(Scan.id == uuid.UUID(sid)))
+                ).scalar_one_or_none()
+                if s_obj is not None:
+                    await session.delete(s_obj)
+            for sc_id in created_scope_ids:
+                sc_obj = (
+                    await session.execute(
+                        select(ScopeAuthorization).where(ScopeAuthorization.id == uuid.UUID(sc_id))
+                    )
+                ).scalar_one_or_none()
+                if sc_obj is not None:
+                    await session.delete(sc_obj)
+            await session.flush()

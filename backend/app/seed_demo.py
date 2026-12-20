@@ -1,14 +1,15 @@
-"""Idempotent demo tenant & user seeder (executes strictly as strata_app)."""
+"""Idempotent demo tenant, user, and declared AI register seeder (executes strictly as strata_app)."""
 
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.db.models import Tenant, User
-from app.db.session import dispose_engine, session_scope, set_auth_lookup_context
+from app.db.models import AiAssetRegister, Tenant, User
+from app.db.session import dispose_engine, session_scope, set_auth_lookup_context, set_tenant_context
 from app.security.auth import hash_password
 
 DEMO_TENANTS = [
@@ -52,8 +53,44 @@ DEMO_TENANTS = [
     },
 ]
 
+DEMO_ALPHA_AI_ASSETS = [
+    {
+        "id": uuid.UUID("11111111-1111-1111-aaaa-000000000001"),
+        "service_name": "Microsoft 365 Copilot",
+        "service_type": "saas_llm",
+        "discovery_source": "manual",
+        "external_endpoint": "https://copilot.microsoft.com",
+        "business_owner": "Corporate Operations",
+        "technical_owner": "Enterprise IT Platform",
+        "hosting_location": "SaaS (MY / SG Region)",
+        "data_classification": "internal",
+        "approved_use_case": (
+            "Approved enterprise productivity assistant for non-restricted internal "
+            "documentation and meeting summaries."
+        ),
+        "governance_status": "registered",
+    },
+    {
+        "id": uuid.UUID("11111111-1111-1111-aaaa-000000000002"),
+        "service_name": "Internal HR Policy RAG",
+        "service_type": "orchestration",
+        "discovery_source": "manual",
+        "external_endpoint": "https://hr-rag.internal.alpha.my",
+        "business_owner": "People & Culture",
+        "technical_owner": "AI Engineering Team",
+        "hosting_location": "On-Prem KL Data Centre",
+        "data_classification": "confidential",
+        "approved_use_case": (
+            "Internal HR policy Q&A assistant undergoing DPO PDPA data-minimization "
+            "review prior to production approval."
+        ),
+        "governance_status": "pending_review",
+    },
+]
+
 
 async def seed_demo_data() -> None:
+    alpha_tenant_id: uuid.UUID | None = None
     async with session_scope() as session:
         await set_auth_lookup_context(session, True)
         for t_def in DEMO_TENANTS:
@@ -67,6 +104,9 @@ async def seed_demo_data() -> None:
                 tenant_id = tenant.id
             else:
                 tenant_id = existing_t.id
+
+            if t_def["slug"] == "tenant-alpha":
+                alpha_tenant_id = tenant_id
 
             for u_def in t_def["users"]:
                 existing_u = (
@@ -84,7 +124,50 @@ async def seed_demo_data() -> None:
                         )
                     )
         await session.flush()
-    print("[seed_demo] Seeded Tenant Alpha and Tenant Beta idempotently via strata_app")
+
+    if alpha_tenant_id is not None:
+        now = dt.datetime.now(dt.timezone.utc)
+        async with session_scope() as session:
+            await set_tenant_context(session, alpha_tenant_id)
+            for ai_def in DEMO_ALPHA_AI_ASSETS:
+                existing_ai = (
+                    await session.execute(
+                        select(AiAssetRegister).where(
+                            AiAssetRegister.tenant_id == alpha_tenant_id,
+                            func.lower(AiAssetRegister.service_name)
+                            == ai_def["service_name"].lower(),
+                            AiAssetRegister.service_type == ai_def["service_type"],
+                            AiAssetRegister.discovery_source.in_(["csv_import", "manual"]),
+                        )
+                    )
+                ).scalar_one_or_none()
+                if existing_ai is None:
+                    session.add(
+                        AiAssetRegister(
+                            id=ai_def["id"],
+                            tenant_id=alpha_tenant_id,
+                            service_name=ai_def["service_name"],
+                            service_type=ai_def["service_type"],
+                            discovery_source=ai_def["discovery_source"],
+                            host_asset_id=None,
+                            external_endpoint=ai_def["external_endpoint"],
+                            business_owner=ai_def["business_owner"],
+                            technical_owner=ai_def["technical_owner"],
+                            hosting_location=ai_def["hosting_location"],
+                            data_classification=ai_def["data_classification"],
+                            approved_use_case=ai_def["approved_use_case"],
+                            governance_status=ai_def["governance_status"],
+                            source_finding_id=None,
+                            last_verified_at=now,
+                            created_at=now,
+                            updated_at=now,
+                        )
+                    )
+            await session.flush()
+
+    print(
+        "[seed_demo] Seeded Tenant Alpha (with 2 declared AI assets) and Tenant Beta idempotently via strata_app"
+    )
 
 
 async def _main() -> None:

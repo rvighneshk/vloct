@@ -37,8 +37,9 @@ $IPT -A OUTPUT -d 172.28.1.10/32 -p tcp --dport 8000 -j ACCEPT
 
 # 6. Mode-specific base rules before jumping to per-job SCAN_ALLOWLIST
 if [ "${DEMO_MODE:-false}" = "true" ]; then
-    # DEMO_MODE: allow ONLY demo-target (172.28.3.10:3000); SCAN_ALLOWLIST remains empty and external internet is DROPPED
+    # DEMO_MODE: allow ONLY demo-target (172.28.3.10:3000) and demo-shadow-ai (172.28.3.11:11434); SCAN_ALLOWLIST remains empty and external internet is DROPPED
     $IPT -A OUTPUT -d 172.28.3.10/32 -p tcp --dport 3000 -j ACCEPT
+    $IPT -A OUTPUT -d 172.28.3.11/32 -p tcp --dport 11434 -j ACCEPT
 else
     # Production: unconditionally REJECT all private, link-local/IMDS, CGNAT, Docker bridge, TEST-NET, and multicast CIDRs
     for CIDR in \

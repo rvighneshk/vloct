@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Project Strata Evidence Report — Tenant Alpha Sdn Bhd (dd57098e-21d7-4524-9ff8-f7b36f8deac7)</title>
+  <style>
+    :root {
+      --canvas: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #1e3a8a;
+      --accent-soft: #eff6ff;
+      --accent-bd: #bfdbfe;
+      --crit-bg: #fef2f2; --crit-fg: #991b1b; --crit-bd: #fecaca;
+      --high-bg: #fef2f2; --high-fg: #991b1b; --high-bd: #fecaca;
+      --med-bg: #fffbeb; --med-fg: #92400e; --med-bd: #fde68a;
+      --low-bg: #f1f5f9; --low-fg: #334155; --low-bd: #cbd5e1;
+      --info-bg: #f1f5f9; --info-fg: #334155; --info-bd: #cbd5e1;
+      --ok-bg: #ecfdf5; --ok-fg: #065f46; --ok-bd: #a7f3d0;
+      --warn-bg: #fffbeb; --warn-fg: #92400e; --warn-bd: #fde68a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px 32px;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    header.report-header {
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+    }
+    .brand-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-mark {
+      display: inline-block;
+      background: var(--accent);
+      color: #ffffff;
+      font-family: "Manrope", "Inter", system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    h1, h2, h3 {
+      font-family: "Manrope", "Inter", system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 4px 0; font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+    h2 {
+      margin: 24px 0 10px 0;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    h3 { margin: 14px 0 6px 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+    .subtitle { color: var(--ink-muted); font-size: 12px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--info-bg);
+      color: var(--info-fg);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .pill-critical { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+    .pill-high { background: var(--high-bg); color: var(--high-fg); border-color: var(--high-bd); }
+    .pill-medium { background: var(--med-bg); color: var(--med-fg); border-color: var(--med-bd); }
+    .pill-low { background: var(--low-bg); color: var(--low-fg); border-color: var(--low-bd); }
+    .pill-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); }
+    .pill-law { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-bd); }
+    .pill-policy { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+    .pill-proposed { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .pill-registered { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+    .pill-pending_review { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .pill-unverified { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+    .pill-llm { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); text-transform: none; letter-spacing: 0.01em; }
+    .pill-label { text-transform: none; letter-spacing: 0.01em; }
+
+    .disclaimer-box {
+      margin: 12px 0 18px 0;
+      padding: 9px 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-bd);
+      border-left: 3px solid #d97706;
+      border-radius: 4px;
+      font-size: 11.5px;
+      color: var(--warn-fg);
+      line-height: 1.45;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .meta-card {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 8px 10px;
+    }
+    .meta-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+    .meta-value {
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      word-break: break-word;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin: 12px 0 16px 0;
+    }
+    .kpi-card {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .kpi-num {
+      font-family: "Manrope", "Inter", system-ui, sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-num-accent { color: var(--accent); }
+    .kpi-num-crit { color: var(--crit-fg); }
+    .kpi-lbl { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 16px 0;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+      word-break: break-word;
+    }
+    th {
+      background: var(--surface-muted);
+      font-weight: 600;
+      color: var(--ink-secondary);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .num-cell {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
+    code, pre {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
+    pre.evidence-json {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 4px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 6px 0 0 0;
+      color: var(--ink);
+    }
+
+    .finding-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      background: var(--surface);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .finding-header {
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tier-block {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tier-block:last-child { border-bottom: none; }
+    .tier-title {
+      font-family: "Manrope", "Inter", system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 5px;
+    }
+    .tier-4-box {
+      background: var(--surface-muted);
+      border-left: 3px solid var(--ink-muted);
+    }
+    .mapping-list { margin: 6px 0 0 0; padding-left: 18px; }
+    .mapping-list li { margin-bottom: 4px; color: var(--ink-secondary); }
+    .mapping-list strong { color: var(--ink); }
+    .section-break { break-inside: avoid; page-break-inside: avoid; }
+    footer.report-footer {
+      margin-top: 24px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { padding: 0; background: #ffffff; font-size: 11px; }
+      .container { max-width: 100%; border: none; border-radius: 0; padding: 0; }
+      .finding-card, .section-break, tr { break-inside: avoid; page-break-inside: avoid; }
+      h2 { break-after: avoid; page-break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header class="report-header">
+    <div class="brand-row">
+      <div>
+        <div class="brand-mark">STRATA</div>
+        <h1>Sovereign Cybersecurity &amp; AI Governance Assurance Report</h1>
+        <div class="subtitle">
+          Project Strata (Malaysia v1.0) &mdash; Evidence-Grounded Audit Pack (EN)
+        </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end;">
+        <span class="pill pill-label" title="hybrid_llm_validated">Mode: Hybrid (LLM Validated)</span>
+        <span class="pill pill-label pill-registered">LLM Used: Yes (Validated Hybrid)</span>
+        <span class="pill pill-label" title="completed">Triage: Completed</span>
+        <span class="pill pill-label" title="demo">Vantage: Demo (Isolated)</span>
+      </div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-card">
+        <div class="meta-label">Tenant / Engagement</div>
+        <div class="meta-value">Tenant Alpha Sdn Bhd (tenant-alpha)</div>
+      </div>
+      <div class="meta-card">
+        <div class="meta-label">Scan ID &amp; Status</div>
+        <div class="meta-value"><code>dd57098e-21d7-4524-9ff8-f7b36f8deac7</code> &mdash; <span title="completed">Completed</span></div>
+      </div>
+      <div class="meta-card">
+        <div class="meta-label">Enrichment As Of (KEV / EPSS)</div>
+        <div class="meta-value tabular">2026-12-20 14:28:12 UTC</div>
+      </div>
+      <div class="meta-card">
+        <div class="meta-label">Regulatory Catalog Version</div>
+        <div class="meta-value"><code>malaysia_regulatory_v1.0.0</code></div>
+      </div>
+      <div class="meta-card">
+        <div class="meta-label">Report Generated (UTC)</div>
+        <div class="meta-value tabular">2026-12-20 14:35:30 UTC</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="disclaimer-box">
+    <strong>Non-Conclusive Legal Framing Notice:</strong>
+    This evidence-grounded report records deterministic technical observations from authorized surface scanning and organizational AI inventory declarations. Automated observations do not constitute legal determinations, statutory compliance verdicts, or confirmation of a personal data breach under Malaysian law (including the Cyber Security Act 2024 [Act 854], PDPA 2010 [Act 709] / PDPA [Amendment] Act 2024 [Act A1727], or Computer Crimes Act 1997 [Act 563]). Proposed legislation (such as the Proposed Malaysia AI Governance Bill 2027) is referenced strictly at principle level for readiness planning until enacted. Final compliance conclusions require human organizational, Data Protection Officer (DPO), and qualified legal counsel review.
+  </div>
+
+  <!-- 1. Executive Summary -->
+  <section class="section-break">
+    <h2>1. Executive Risk &amp; Governance Summary</h2>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-num">6</div>
+        <div class="kpi-lbl">Canonical Assets</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num kpi-num-accent">4</div>
+        <div class="kpi-lbl">Observed Findings</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num kpi-num-crit">0 / 1</div>
+        <div class="kpi-lbl">Critical / High</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num">0</div>
+        <div class="kpi-lbl">CISA KEV Flagged</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num">1</div>
+        <div class="kpi-lbl">Shadow AI Detections</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-num">3</div>
+        <div class="kpi-lbl">AI Register (1 Unverified)</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Severity Distribution</th>
+          <th style="text-align:right;">Critical</th>
+          <th style="text-align:right;">High</th>
+          <th style="text-align:right;">Medium</th>
+          <th style="text-align:right;">Low</th>
+          <th style="text-align:right;">Info</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Finding Count</strong></td>
+          <td class="num-cell">0</td>
+          <td class="num-cell">1</td>
+          <td class="num-cell">0</td>
+          <td class="num-cell">0</td>
+          <td class="num-cell">3</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 2. Evidence-Grounded Findings (4-Tier Non-Conclusive Framing) -->
+  <section>
+    <h2>2. Evidence-Grounded Technical Findings (4-Tier Non-Conclusive Framing)</h2>
+        <article class="finding-card">
+          <div class="finding-header">
+            <div>
+              <strong style="font-family: 'Manrope', 'Inter', sans-serif; font-size: 13.5px;">Unauthenticated Ollama LLM Inference API Exposure</strong><br />
+              <span class="subtitle">
+                Finding ID: <code>a26e6a00-282b-450a-b961-d17d4000a9b3</code> |
+                Check: <code>ai-ollama-unauth-api</code> |
+                Target: <code>http://demo-shadow-ai:11434/api/tags</code>
+              </span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="pill pill-high">high</span>
+              <span class="pill pill-label">Verified</span>
+                <span class="pill pill-high pill-label">Shadow AI: Inference</span>
+            </div>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 1 — Technical Evidence (Observed)</div>
+            <div class="tabular">
+              <strong>Severity Source:</strong> Check Catalog
+              (original: HIGH) |
+              <strong>CVE:</strong> <code>None</code> |
+              <strong>CWE:</strong> <code>CWE-306</code> |
+              <strong>EPSS:</strong>
+                N/A
+            </div>
+            <div class="tabular" style="margin-top: 2px;">
+              <strong>Evidence SHA-256:</strong> <code>0647f3f826031da5f4fd9d8395f85676381fee4a7207cb91d06615ffbcb8d2b2</code>
+              (Integrity Verified) |
+              <strong>Observed At:</strong> <code>2026-12-20 14:31:41 UTC</code>
+            </div>
+            <pre class="evidence-json">{
+  "check_id": "ai-ollama-unauth-api",
+  "endpoint": "/api/tags",
+  "extracted_results": [
+    "llama3.1:8b-instruct",
+    "qwen2.5:7b-instruct"
+  ],
+  "hostname": "demo-shadow-ai",
+  "ip": "172.28.3.11",
+  "matched_at": "http://demo-shadow-ai:11434/api/tags",
+  "matcher_name": null,
+  "template_id": "ai-ollama-unauth-api",
+  "timestamp": "2026-12-20T14:31:37.649015045Z",
+  "type": "http"
+}</pre>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">
+              Tier 2 — Security Interpretation (Source: <span title="llm_validated">Validated LLM</span>)
+              <span class="pill pill-label pill-llm" style="margin-left: 6px;">LLM Validated (mock / qwen2.5-14b-instruct)</span>
+            </div>
+              <div class="subtitle tabular" style="margin-bottom: 4px;">
+                Validated LLM Slot &mdash; Provider / Model:
+                <code>mock / qwen2.5-14b-instruct</code> |
+                Validated At: <code>2026-12-20 14:31:42 UTC</code>
+              </div>
+            <p style="margin: 4px 0;"><strong>Risk Explanation:</strong> [HIGH] External discovery check &#39;ai-ollama-unauth-api&#39; identified a potentially unauthenticated AI service (&#39;Unauthenticated Ollama LLM Inference API Exposure&#39;, service type: inference) at http://demo-shadow-ai:11434/api/tags (CWE-306). Unauthenticated exposure of AI inference, vector, or orchestration interfaces increases the risk of unauthorized model invocation, configuration disclosure, or unmonitored data handling.</p>
+            <p style="margin: 4px 0;"><strong>Recommended Remediation:</strong> Restrict network access to the AI interface behind an authenticated internal reverse proxy or private VPC segment, verify whether the service is approved in the Hybrid AI Asset Governance Register with an assigned business and technical owner, and re-scan after remediation to confirm closure.</p>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 3 — Governance Implication &amp; Malaysian Regulatory References</div>
+            <p style="margin: 4px 0 8px 0;">Observed external AI inference service must be reconciled against the approved AI Asset Governance Register, assigned a business and technical owner, and reviewed for approved use-case and data-classification boundaries.</p>
+
+              <div><span class="pill pill-law">Existing Binding Law</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Personal Data Protection Act 2010 (Act 709) &amp; PDPA (Amendment) Act 2024 (Act A1727)</strong> &mdash; <code>PDPA-S9-SECURITY-PRINCIPLE</code>
+                    (Effective: 2025-06-01, Mapping: v1.0.0): Requires organizational review of practical security measures if personal data is processed by this inference service; exposure alone does not establish a personal data breach.
+                  </li>
+                  <li>
+                    <strong>Cyber Security Act 2024 (Act 854)</strong> &mdash; <code>ACT854-RISK-ASSESSMENT-ACCESS</code>
+                    (Effective: 2024-08-26, Mapping: v1.0.0): Supports NCII and enterprise risk assessment review of unauthenticated network-exposed compute interfaces.
+                  </li>
+              </ul>
+
+              <div style="margin-top: 6px;"><span class="pill pill-policy">Published Policy &amp; Corporate Governance</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>National AI Action Plan 2026-2030 (AI Nation 2030)</strong> &mdash; <code>AI-NATION-2030-E14-INVENTORY</code>
+                    (Effective: 2026-01-01, Mapping: v1.0.0): Enabler E14 promotes corporate oversight and visibility of deployed AI systems.
+                  </li>
+                  <li>
+                    <strong>National Guidelines on AI Governance and Ethics (AIGE 2024)</strong> &mdash; <code>AIGE-2024-ROBUSTNESS-SECURITY</code>
+                    (Effective: 2024-09-20, Mapping: v1.0.0): Aligns with AIGE 2024 Robustness, Security, and Accountability principles for deployed AI models.
+                  </li>
+                  <li>
+                    <strong>Malaysian Code on Corporate Governance (MCCG 2021)</strong> &mdash; <code>MCCG-2021-B-10.1-10.2</code>
+                    (Effective: 2021-04-28, Mapping: v1.0.0): Principle B, Practices 10.1 &amp; 10.2 cover effective risk management and internal control visibility over technology assets.
+                  </li>
+              </ul>
+
+              <div style="margin-top: 6px;"><span class="pill pill-proposed">Proposed Legislation (Principle-Level Only)</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Proposed Malaysia AI Governance Bill (2027)</strong> &mdash; <code>AI-BILL-2027-PRIN-INVENTORY-ACCESS</code>
+                    (Status: Proposed / Not Yet Enacted, Mapping: v1.0.0): Principle-level readiness mapping for AI system inventory and access governance (proposed legislation only).
+                  </li>
+              </ul>
+          </div>
+
+          <div class="tier-block tier-4-box">
+            <div class="tier-title">Tier 4 — Compliance Conclusion (Human Sign-Off Required)</div>
+            <div>
+              <strong>Human Review Status:</strong> <span class="pill pill-label" title="pending">Pending Review</span>
+            </div>
+            <p style="margin: 4px 0 0 0;">Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach.</p>
+          </div>
+        </article>
+        <article class="finding-card">
+          <div class="finding-header">
+            <div>
+              <strong style="font-family: 'Manrope', 'Inter', sans-serif; font-size: 13.5px;">HTTP Missing Security Headers</strong><br />
+              <span class="subtitle">
+                Finding ID: <code>01f22b7c-1cbb-46fd-8c13-b9c36c9706b1</code> |
+                Check: <code>http-missing-security-headers</code> |
+                Target: <code>http://demo-shadow-ai:11434/</code>
+              </span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="pill pill-info">info</span>
+              <span class="pill pill-label">Detected</span>
+            </div>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 1 — Technical Evidence (Observed)</div>
+            <div class="tabular">
+              <strong>Severity Source:</strong> Check Catalog
+              (original: INFO) |
+              <strong>CVE:</strong> <code>None</code> |
+              <strong>CWE:</strong> <code>CWE-693</code> |
+              <strong>EPSS:</strong>
+                N/A
+            </div>
+            <div class="tabular" style="margin-top: 2px;">
+              <strong>Evidence SHA-256:</strong> <code>0d7985460a912410c35d70d0eaad268293b3af08fbc51252e9d841cc486c6019</code>
+              (Integrity Verified) |
+              <strong>Observed At:</strong> <code>2026-12-20 14:31:41 UTC</code>
+            </div>
+            <pre class="evidence-json">{
+  "check_id": "http-missing-security-headers",
+  "endpoint": "/",
+  "extracted_results": null,
+  "hostname": "demo-shadow-ai",
+  "ip": "172.28.3.11",
+  "matched_at": "http://demo-shadow-ai:11434",
+  "matcher_name": "content-security-policy",
+  "template_id": "http-missing-security-headers",
+  "timestamp": "2026-12-20T14:31:32.652935018Z",
+  "type": "http"
+}</pre>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">
+              Tier 2 — Security Interpretation (Source: <span title="llm_validated">Validated LLM</span>)
+              <span class="pill pill-label pill-llm" style="margin-left: 6px;">LLM Validated (mock / qwen2.5-14b-instruct)</span>
+            </div>
+              <div class="subtitle tabular" style="margin-bottom: 4px;">
+                Validated LLM Slot &mdash; Provider / Model:
+                <code>mock / qwen2.5-14b-instruct</code> |
+                Validated At: <code>2026-12-20 14:31:42 UTC</code>
+              </div>
+            <p style="margin: 4px 0;"><strong>Risk Explanation:</strong> [INFO] Authorized surface check &#39;http-missing-security-headers&#39; observed &#39;HTTP Missing Security Headers&#39; (CWE-693) on http://demo-shadow-ai:11434/. This technical observation indicates an exposed service surface or configuration weakness that should be reviewed against organizational hardening baselines.</p>
+            <p style="margin: 4px 0;"><strong>Recommended Remediation:</strong> Validate the observed behavior on http://demo-shadow-ai:11434/ with the asset owner, apply vendor patches or configuration hardening to minimize unnecessary exposure and banner/version disclosure, and run an authorized follow-up scan to confirm remediation.</p>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 3 — Governance Implication &amp; Malaysian Regulatory References</div>
+            <p style="margin: 4px 0 8px 0;">Missing security headers indicate gaps in standardized web-tier hardening baselines that should be tracked in periodic risk and internal control reviews.</p>
+
+              <div><span class="pill pill-law">Existing Binding Law</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Cyber Security Act 2024 (Act 854)</strong> &mdash; <code>ACT854-BASELINE-HARDENING</code>
+                    (Effective: 2024-08-26, Mapping: v1.0.0): Baseline web configuration evidence for internal cybersecurity risk management.
+                  </li>
+              </ul>
+
+              <div style="margin-top: 6px;"><span class="pill pill-policy">Published Policy &amp; Corporate Governance</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Malaysian Code on Corporate Governance (MCCG 2021)</strong> &mdash; <code>MCCG-2021-B-10.1-10.2</code>
+                    (Effective: 2021-04-28, Mapping: v1.0.0): Principle B, Practices 10.1 &amp; 10.2 address internal control baselines across operational systems.
+                  </li>
+              </ul>
+
+          </div>
+
+          <div class="tier-block tier-4-box">
+            <div class="tier-title">Tier 4 — Compliance Conclusion (Human Sign-Off Required)</div>
+            <div>
+              <strong>Human Review Status:</strong> <span class="pill pill-label" title="pending">Pending Review</span>
+            </div>
+            <p style="margin: 4px 0 0 0;">Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach.</p>
+          </div>
+        </article>
+        <article class="finding-card">
+          <div class="finding-header">
+            <div>
+              <strong style="font-family: 'Manrope', 'Inter', sans-serif; font-size: 13.5px;">HTTP Missing Security Headers</strong><br />
+              <span class="subtitle">
+                Finding ID: <code>9fc7374b-d2b4-4755-923e-645d296e4495</code> |
+                Check: <code>http-missing-security-headers</code> |
+                Target: <code>http://demo-target:3000/</code>
+              </span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="pill pill-info">info</span>
+              <span class="pill pill-label">Detected</span>
+            </div>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 1 — Technical Evidence (Observed)</div>
+            <div class="tabular">
+              <strong>Severity Source:</strong> Check Catalog
+              (original: INFO) |
+              <strong>CVE:</strong> <code>None</code> |
+              <strong>CWE:</strong> <code>CWE-693</code> |
+              <strong>EPSS:</strong>
+                N/A
+            </div>
+            <div class="tabular" style="margin-top: 2px;">
+              <strong>Evidence SHA-256:</strong> <code>1d14cc7b331c125439a2154b6b4d763c7c81f6fa85f19c2a86a7d50b19839032</code>
+              (Integrity Verified) |
+              <strong>Observed At:</strong> <code>2026-12-20 14:31:41 UTC</code>
+            </div>
+            <pre class="evidence-json">{
+  "check_id": "http-missing-security-headers",
+  "endpoint": "/",
+  "extracted_results": null,
+  "hostname": "demo-target",
+  "ip": "172.28.3.10",
+  "matched_at": "http://demo-target:3000",
+  "matcher_name": "permissions-policy",
+  "template_id": "http-missing-security-headers",
+  "timestamp": "2026-12-20T14:30:58.963070696Z",
+  "type": "http"
+}</pre>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">
+              Tier 2 — Security Interpretation (Source: <span title="llm_validated">Validated LLM</span>)
+              <span class="pill pill-label pill-llm" style="margin-left: 6px;">LLM Validated (mock / qwen2.5-14b-instruct)</span>
+            </div>
+              <div class="subtitle tabular" style="margin-bottom: 4px;">
+                Validated LLM Slot &mdash; Provider / Model:
+                <code>mock / qwen2.5-14b-instruct</code> |
+                Validated At: <code>2026-12-20 14:31:42 UTC</code>
+              </div>
+            <p style="margin: 4px 0;"><strong>Risk Explanation:</strong> [INFO] Authorized surface check &#39;http-missing-security-headers&#39; observed &#39;HTTP Missing Security Headers&#39; (CWE-693) on http://demo-target:3000/. This technical observation indicates an exposed service surface or configuration weakness that should be reviewed against organizational hardening baselines.</p>
+            <p style="margin: 4px 0;"><strong>Recommended Remediation:</strong> Validate the observed behavior on http://demo-target:3000/ with the asset owner, apply vendor patches or configuration hardening to minimize unnecessary exposure and banner/version disclosure, and run an authorized follow-up scan to confirm remediation.</p>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 3 — Governance Implication &amp; Malaysian Regulatory References</div>
+            <p style="margin: 4px 0 8px 0;">Missing security headers indicate gaps in standardized web-tier hardening baselines that should be tracked in periodic risk and internal control reviews.</p>
+
+              <div><span class="pill pill-law">Existing Binding Law</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Cyber Security Act 2024 (Act 854)</strong> &mdash; <code>ACT854-BASELINE-HARDENING</code>
+                    (Effective: 2024-08-26, Mapping: v1.0.0): Baseline web configuration evidence for internal cybersecurity risk management.
+                  </li>
+              </ul>
+
+              <div style="margin-top: 6px;"><span class="pill pill-policy">Published Policy &amp; Corporate Governance</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Malaysian Code on Corporate Governance (MCCG 2021)</strong> &mdash; <code>MCCG-2021-B-10.1-10.2</code>
+                    (Effective: 2021-04-28, Mapping: v1.0.0): Principle B, Practices 10.1 &amp; 10.2 address internal control baselines across operational systems.
+                  </li>
+              </ul>
+
+          </div>
+
+          <div class="tier-block tier-4-box">
+            <div class="tier-title">Tier 4 — Compliance Conclusion (Human Sign-Off Required)</div>
+            <div>
+              <strong>Human Review Status:</strong> <span class="pill pill-label" title="pending">Pending Review</span>
+            </div>
+            <p style="margin: 4px 0 0 0;">Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach.</p>
+          </div>
+        </article>
+        <article class="finding-card">
+          <div class="finding-header">
+            <div>
+              <strong style="font-family: 'Manrope', 'Inter', sans-serif; font-size: 13.5px;">OWASP Juice Shop Application Version Disclosure (Demo Target)</strong><br />
+              <span class="subtitle">
+                Finding ID: <code>8b80ba6f-b45c-428f-b906-82e481421648</code> |
+                Check: <code>juice-shop-surface-version</code> |
+                Target: <code>http://demo-target:3000/rest/admin/application-version</code>
+              </span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="pill pill-info">info</span>
+              <span class="pill pill-label">Verified</span>
+            </div>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 1 — Technical Evidence (Observed)</div>
+            <div class="tabular">
+              <strong>Severity Source:</strong> Check Catalog
+              (original: INFO) |
+              <strong>CVE:</strong> <code>None</code> |
+              <strong>CWE:</strong> <code>CWE-200</code> |
+              <strong>EPSS:</strong>
+                N/A
+            </div>
+            <div class="tabular" style="margin-top: 2px;">
+              <strong>Evidence SHA-256:</strong> <code>b9109ca7d9d558127cf75d27b69499c2d33544807a75381bd7e392b8593c8840</code>
+              (Integrity Verified) |
+              <strong>Observed At:</strong> <code>2026-12-20 14:31:41 UTC</code>
+            </div>
+            <pre class="evidence-json">{
+  "check_id": "juice-shop-surface-version",
+  "endpoint": "/rest/admin/application-version",
+  "extracted_results": [
+    "17.1.1"
+  ],
+  "hostname": "demo-target",
+  "ip": "172.28.3.10",
+  "matched_at": "http://demo-target:3000/rest/admin/application-version",
+  "matcher_name": null,
+  "template_id": "juice-shop-surface-version",
+  "timestamp": "2026-12-20T14:31:00.124309646Z",
+  "type": "http"
+}</pre>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">
+              Tier 2 — Security Interpretation (Source: <span title="llm_validated">Validated LLM</span>)
+              <span class="pill pill-label pill-llm" style="margin-left: 6px;">LLM Validated (mock / qwen2.5-14b-instruct)</span>
+            </div>
+              <div class="subtitle tabular" style="margin-bottom: 4px;">
+                Validated LLM Slot &mdash; Provider / Model:
+                <code>mock / qwen2.5-14b-instruct</code> |
+                Validated At: <code>2026-12-20 14:31:42 UTC</code>
+              </div>
+            <p style="margin: 4px 0;"><strong>Risk Explanation:</strong> [INFO] Authorized surface check &#39;juice-shop-surface-version&#39; observed &#39;OWASP Juice Shop Application Version Disclosure (Demo Target)&#39; (CWE-200) on http://demo-target:3000/rest/admin/application-version. This technical observation indicates an exposed service surface or configuration weakness that should be reviewed against organizational hardening baselines.</p>
+            <p style="margin: 4px 0;"><strong>Recommended Remediation:</strong> Validate the observed behavior on http://demo-target:3000/rest/admin/application-version with the asset owner, apply vendor patches or configuration hardening to minimize unnecessary exposure and banner/version disclosure, and run an authorized follow-up scan to confirm remediation.</p>
+          </div>
+
+          <div class="tier-block">
+            <div class="tier-title">Tier 3 — Governance Implication &amp; Malaysian Regulatory References</div>
+            <p style="margin: 4px 0 8px 0;">Publicly readable version endpoints indicate opportunities to tighten external attack-surface hardening standards and baseline web configuration controls.</p>
+
+              <div><span class="pill pill-law">Existing Binding Law</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Cyber Security Act 2024 (Act 854)</strong> &mdash; <code>ACT854-SURFACE-HYGIENE</code>
+                    (Effective: 2024-08-26, Mapping: v1.0.0): Provides baseline asset and attack-surface hygiene evidence during internal or authorized risk assessments.
+                  </li>
+              </ul>
+
+              <div style="margin-top: 6px;"><span class="pill pill-policy">Published Policy &amp; Corporate Governance</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Malaysian Code on Corporate Governance (MCCG 2021)</strong> &mdash; <code>MCCG-2021-B-10.1</code>
+                    (Effective: 2021-04-28, Mapping: v1.0.0): Principle B, Practice 10.1 supports ongoing technology risk monitoring and baseline configuration governance.
+                  </li>
+              </ul>
+
+              <div style="margin-top: 6px;"><span class="pill pill-proposed">Proposed Legislation (Principle-Level Only)</span></div>
+              <ul class="mapping-list">
+                  <li>
+                    <strong>Proposed Malaysia AI Governance Bill (2027)</strong> &mdash; <code>AI-BILL-2027-PRIN-SECURITY-HYGIENE</code>
+                    (Status: Proposed / Not Yet Enacted, Mapping: v1.0.0): Principle-level readiness mapping for general technical security hygiene on host systems.
+                  </li>
+              </ul>
+          </div>
+
+          <div class="tier-block tier-4-box">
+            <div class="tier-title">Tier 4 — Compliance Conclusion (Human Sign-Off Required)</div>
+            <div>
+              <strong>Human Review Status:</strong> <span class="pill pill-label" title="pending">Pending Review</span>
+            </div>
+            <p style="margin: 4px 0 0 0;">Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach.</p>
+          </div>
+        </article>
+  </section>
+
+  <!-- 3. Hybrid AI Asset Governance Register -->
+  <section class="section-break">
+    <h2>3. Hybrid AI Asset Governance Register</h2>
+    <p class="subtitle tabular">
+      Unifies externally auto-discovered self-hosted AI endpoints (Auto-Discovered via Nuclei) with
+      declared internal and SaaS AI services (CSV Import and Manual registration).
+      Total: <strong>3</strong>
+      (Registered: 1,
+      Pending Review: 1,
+      Unverified: 1).
+    </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Service Name</th>
+            <th>Type</th>
+            <th>Discovery Source</th>
+            <th>Governance Status</th>
+            <th>Endpoint / Location</th>
+            <th>Business / Technical Owner</th>
+            <th>Data Classification &amp; Use Case</th>
+          </tr>
+        </thead>
+        <tbody>
+            <tr>
+              <td><strong>Unauthenticated Ollama LLM Inference API Exposure (demo-shadow-ai:11434)</strong></td>
+              <td title="inference">Inference</td>
+              <td title="nuclei_auto">Auto-Discovered (Nuclei)</td>
+              <td><span class="pill pill-label pill-unverified" title="unverified">Unverified</span></td>
+              <td>
+                <code>http://demo-shadow-ai:11434/api/tags</code><br />
+                <span class="subtitle" title="external_discovered">Hosting: External (Auto-Discovered)</span>
+              </td>
+              <td>
+                B: Unassigned<br />
+                T: Unassigned
+              </td>
+              <td>
+                <strong>Unclassified</strong><br />
+                No approved use case recorded
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Microsoft 365 Copilot</strong></td>
+              <td title="saas_llm">SaaS LLM</td>
+              <td title="manual">Manual</td>
+              <td><span class="pill pill-label pill-registered" title="registered">Registered</span></td>
+              <td>
+                <code>https://copilot.microsoft.com</code><br />
+                <span class="subtitle" title="SaaS (MY / SG Region)">Hosting: SaaS (MY / SG Region)</span>
+              </td>
+              <td>
+                B: Corporate Operations<br />
+                T: Enterprise IT Platform
+              </td>
+              <td>
+                <strong>Internal</strong><br />
+                Approved enterprise productivity assistant for non-restricted internal documentation and meeting summaries.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Internal HR Policy RAG</strong></td>
+              <td title="orchestration">Orchestration</td>
+              <td title="manual">Manual</td>
+              <td><span class="pill pill-label pill-pending_review" title="pending_review">Pending Review</span></td>
+              <td>
+                <code>https://hr-rag.internal.alpha.my</code><br />
+                <span class="subtitle" title="On-Prem KL Data Centre">Hosting: On-Prem KL Data Centre</span>
+              </td>
+              <td>
+                B: People &amp; Culture<br />
+                T: AI Engineering Team
+              </td>
+              <td>
+                <strong>Confidential</strong><br />
+                Internal HR policy Q&amp;A assistant undergoing DPO PDPA data-minimization review prior to production approval.
+              </td>
+            </tr>
+        </tbody>
+      </table>
+  </section>
+
+  <!-- 4. Mandatory Coverage & Not-Assessed Section -->
+  <section class="section-break">
+    <h2>4. Coverage &amp; Not-Assessed</h2>
+
+    <h3>4.1 Tool Execution Ledger</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Version</th>
+          <th style="text-align:right;">Exit</th>
+          <th style="text-align:right;">Attempted</th>
+          <th style="text-align:right;">Skipped</th>
+          <th style="text-align:right;">Checks</th>
+          <th style="text-align:right;">Duration</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr>
+            <td><strong>subfinder</strong></td>
+            <td><code>v2.6.7</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">1</td>
+            <td class="num-cell">0 ms</td>
+          </tr>
+          <tr>
+            <td><strong>dnsx</strong></td>
+            <td><code>1.2.1</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">301 ms</td>
+          </tr>
+          <tr>
+            <td><strong>cdncheck</strong></td>
+            <td><code>v1.1.29</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">1</td>
+            <td class="num-cell">550 ms</td>
+          </tr>
+          <tr>
+            <td><strong>checkdmarc</strong></td>
+            <td><code>5.7.1</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">4</td>
+            <td class="num-cell">0 ms</td>
+          </tr>
+          <tr>
+            <td><strong>naabu</strong></td>
+            <td><code>2.3.3</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">1</td>
+            <td class="num-cell">9.3 s</td>
+          </tr>
+          <tr>
+            <td><strong>tlsx</strong></td>
+            <td><code>v1.1.7</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">5</td>
+            <td class="num-cell">300 ms</td>
+          </tr>
+          <tr>
+            <td><strong>httpx</strong></td>
+            <td><code>v1.6.10</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">1</td>
+            <td class="num-cell">5.4 s</td>
+          </tr>
+          <tr>
+            <td><strong>nuclei</strong></td>
+            <td><code>v3.3.8</code></td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">2</td>
+            <td class="num-cell">0</td>
+            <td class="num-cell">386</td>
+            <td class="num-cell">83.3 s</td>
+          </tr>
+      </tbody>
+    </table>
+
+    <h3>4.2 Explicitly Skipped / Not-Assessed Targets</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Target</th>
+            <th>Skip Reason</th>
+            <th>Auditor Explanation &amp; Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+            <tr>
+              <td><strong>subfinder</strong></td>
+              <td><code>demo-target</code></td>
+              <td><span title="mode_passive_recon_disabled"><strong>Passive Recon Disabled (Mode)</strong></span><br /><code class="subtitle">mode_passive_recon_disabled</code></td>
+              <td>
+                Passive internet reconnaissance was disabled by deployment operating mode (DEMO_MODE, offline_import vantage point, or include_subdomains=false).
+                  <br /><span class="subtitle">Detail: Passive subdomain enumeration disabled under DEMO_MODE=True, VANTAGE_POINT=demo</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>subfinder</strong></td>
+              <td><code>demo-shadow-ai</code></td>
+              <td><span title="mode_passive_recon_disabled"><strong>Passive Recon Disabled (Mode)</strong></span><br /><code class="subtitle">mode_passive_recon_disabled</code></td>
+              <td>
+                Passive internet reconnaissance was disabled by deployment operating mode (DEMO_MODE, offline_import vantage point, or include_subdomains=false).
+                  <br /><span class="subtitle">Detail: Passive subdomain enumeration disabled under DEMO_MODE=True, VANTAGE_POINT=demo</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>checkdmarc</strong></td>
+              <td><code>demo-target</code></td>
+              <td><span title="non_fqdn_demo_host"><strong>Non-FQDN Demo Host</strong></span><br /><code class="subtitle">non_fqdn_demo_host</code></td>
+              <td>
+                Target is a non-FQDN or isolated local demo container hostname; public DNS email security checks (SPF/DMARC/DNSSEC) are not applicable.
+                  <br /><span class="subtitle">Detail: Non-FQDN or demo container host; SPF/DMARC/DNSSEC email audit skipped</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>checkdmarc</strong></td>
+              <td><code>demo-shadow-ai</code></td>
+              <td><span title="non_fqdn_demo_host"><strong>Non-FQDN Demo Host</strong></span><br /><code class="subtitle">non_fqdn_demo_host</code></td>
+              <td>
+                Target is a non-FQDN or isolated local demo container hostname; public DNS email security checks (SPF/DMARC/DNSSEC) are not applicable.
+                  <br /><span class="subtitle">Detail: Non-FQDN or demo container host; SPF/DMARC/DNSSEC email audit skipped</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>tlsx</strong></td>
+              <td><code>demo-target:3000</code></td>
+              <td><span title="timeout_or_unreachable"><strong>No TLS / Unreachable</strong></span><br /><code class="subtitle">timeout_or_unreachable</code></td>
+              <td>
+                Target did not respond within the configured stage timeout or did not establish a compatible protocol handshake (for example, TLS probe on a plaintext HTTP port).
+                  <br /><span class="subtitle">Detail: No TLS handshake established (plaintext HTTP or port closed)</span>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>tlsx</strong></td>
+              <td><code>demo-shadow-ai:11434</code></td>
+              <td><span title="timeout_or_unreachable"><strong>No TLS / Unreachable</strong></span><br /><code class="subtitle">timeout_or_unreachable</code></td>
+              <td>
+                Target did not respond within the configured stage timeout or did not establish a compatible protocol handshake (for example, TLS probe on a plaintext HTTP port).
+                  <br /><span class="subtitle">Detail: No TLS handshake established (plaintext HTTP or port closed)</span>
+              </td>
+            </tr>
+        </tbody>
+      </table>
+
+    <h3>4.3 Inherent Scope Boundaries (Not Assessed in v1.0)</h3>
+    <ul>
+        <li>Authenticated application workflows, role-based authorization logic, and deep active DAST exploitation (deferred beyond v1.0).</li>
+        <li>Internal private corporate networks, endpoint devices, and east-west services not reachable from the declared scan vantage point.</li>
+        <li>Undeclared internal or third-party SaaS AI subscriptions not entered into the Hybrid AI Asset Governance Register via CSV or manual registration.</li>
+        <li>AI model safety, adversarial red-teaming, bias benchmarking, and training-corpus inspection (deferred beyond v1.0).</li>
+        <li>Legal determination of personal data presence or statutory breach notification triggers (requires DPO and legal counsel investigation).</li>
+    </ul>
+  </section>
+
+  <!-- 5. Malaysian Regulatory Reference Index -->
+  <section class="section-break">
+    <h2>5. Malaysian Regulatory Reference Index (Separated by Legal Status)</h2>
+
+    <h3>5.1 Existing Binding Law</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Statute</th>
+          <th>Effective Date</th>
+          <th style="text-align:right;">Linked Findings</th>
+          <th>Referenced Provisions</th>
+          <th>Scope &amp; Framing Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr>
+            <td><strong>Cyber Security Act 2024 (Act 854)</strong></td>
+            <td class="tabular">2024-08-26</td>
+            <td class="num-cell">4</td>
+            <td><code>ACT854-BASELINE-HARDENING, ACT854-RISK-ASSESSMENT-ACCESS, ACT854-SURFACE-HYGIENE</code></td>
+            <td>Enacted Malaysian statute governing National Critical Information Infrastructure (NCII) risk assessments, incident readiness, and NACSA-regulated cybersecurity services. Technical evidence supports internal or NACSA-approved audit review.</td>
+          </tr>
+          <tr>
+            <td><strong>Personal Data Protection Act 2010 (Act 709) &amp; PDPA (Amendment) Act 2024 (Act A1727)</strong></td>
+            <td class="tabular">2025-06-01</td>
+            <td class="num-cell">1</td>
+            <td><code>PDPA-S9-SECURITY-PRINCIPLE</code></td>
+            <td>Commenced in stages (2025-01-01, 2025-04-01, and 2025-06-01 for mandatory data breach notification and DPO appointment duties). Exposed technical services are security indicators only and are never equated to a personal data breach.</td>
+          </tr>
+          <tr>
+            <td><strong>Computer Crimes Act 1997 (Act 563)</strong></td>
+            <td class="tabular">2000-06-01</td>
+            <td class="num-cell">0</td>
+            <td><code>None in this scan</code></td>
+            <td>Governs unauthorized access to computer material and requires documented human-confirmed scope authorization prior to active security assessment.</td>
+          </tr>
+      </tbody>
+    </table>
+
+    <h3>5.2 Published Policy &amp; Corporate Governance</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Policy / Governance Code</th>
+          <th>Effective Date</th>
+          <th style="text-align:right;">Linked Findings</th>
+          <th>Referenced Provisions</th>
+          <th>Scope &amp; Framing Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr>
+            <td><strong>National AI Action Plan 2026-2030 (AI Nation 2030)</strong></td>
+            <td class="tabular">2026-01-01</td>
+            <td class="num-cell">1</td>
+            <td><code>AI-NATION-2030-E14-INVENTORY</code></td>
+            <td>Published national policy framework; Enabler E14 emphasizes corporate AI governance, inventory visibility, and accountability controls.</td>
+          </tr>
+          <tr>
+            <td><strong>National Guidelines on AI Governance and Ethics (AIGE 2024)</strong></td>
+            <td class="tabular">2024-09-20</td>
+            <td class="num-cell">1</td>
+            <td><code>AIGE-2024-ROBUSTNESS-SECURITY</code></td>
+            <td>Published Malaysian guidelines outlining responsible AI principles including Accountability, Robustness &amp; Security, Privacy, and Transparency.</td>
+          </tr>
+          <tr>
+            <td><strong>Malaysian Code on Corporate Governance (MCCG 2021)</strong></td>
+            <td class="tabular">2021-04-28</td>
+            <td class="num-cell">4</td>
+            <td><code>MCCG-2021-B-10.1, MCCG-2021-B-10.1-10.2</code></td>
+            <td>Securities Commission Malaysia corporate governance code; Principle B, Practices 10.1 and 10.2 address board-level risk management and internal control frameworks.</td>
+          </tr>
+      </tbody>
+    </table>
+
+    <h3>5.3 Proposed Legislation (Principle-Level Mapping Only — Not Enacted Law)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Proposed Bill</th>
+          <th>Legal Status</th>
+          <th style="text-align:right;">Linked Findings</th>
+          <th>Principle-Level References</th>
+          <th>Scope &amp; Framing Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr>
+            <td><strong>Proposed Malaysia AI Governance Bill (2027)</strong></td>
+            <td><span class="pill pill-proposed">Proposed (Not Enacted)</span></td>
+            <td class="num-cell">2</td>
+            <td><code>AI-BILL-2027-PRIN-INVENTORY-ACCESS, AI-BILL-2027-PRIN-SECURITY-HYGIENE</code></td>
+            <td>Proposed legislation (planned tabling 2027). Mapped strictly at principle level for forward-looking readiness only; not binding law until enacted.</td>
+          </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="report-footer">
+    <div>Project Strata &mdash; Sovereign Cybersecurity &amp; AI Governance Platform (v1.0 Malaysia)</div>
+    <div>Evidence Pack | Scan dd57098e-21d7-4524-9ff8-f7b36f8deac7 | Catalog malaysia_regulatory_v1.0.0</div>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,11 @@
+FROM python:3.12-alpine
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+COPY server.py /usr/local/bin/mock_ollama_server.py
+RUN chmod 0555 /usr/local/bin/mock_ollama_server.py
+
+USER 10005:10005
+EXPOSE 11434
+CMD ["python", "/usr/local/bin/mock_ollama_server.py"]

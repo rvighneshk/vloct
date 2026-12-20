@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from app.db.models import (
     Scan,
     Tenant,
     ToolRun,
+    TriageAuditLog,
 )
 from app.schemas.reports import (
     AiRegisterReportSection,
@@ -45,12 +47,169 @@ from app.services.catalog_seed import load_regulatory_catalog
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
 
+_HTML_LABEL_MAPS: dict[str, dict[str, str]] = {
+    "generation_mode": {
+        "hybrid_llm_validated": "Hybrid (LLM Validated)",
+        "deterministic": "Deterministic (Zero-LLM)",
+    },
+    "status": {
+        "completed": "Completed",
+        "partial": "Partial",
+        "running": "Running",
+        "queued": "Queued",
+        "failed": "Failed",
+        "not_requested": "Not Requested",
+        "fallback_deterministic": "Deterministic Fallback",
+    },
+    "review_status": {
+        "pending": "Pending Review",
+        "reviewed": "Reviewed",
+        "accepted_risk": "Accepted Risk",
+        "false_positive": "False Positive",
+    },
+    "discovery_source": {
+        "nuclei_auto": "Auto-Discovered (Nuclei)",
+        "csv_import": "CSV Import",
+        "manual": "Manual",
+    },
+    "hosting_location": {
+        "external_discovered": "External (Auto-Discovered)",
+        "unknown": "Unknown",
+    },
+    "governance_status": {
+        "registered": "Registered",
+        "pending_review": "Pending Review",
+        "unverified": "Unverified",
+    },
+    "service_type": {
+        "saas_llm": "SaaS LLM",
+        "inference": "Inference",
+        "vector_db": "Vector DB",
+        "orchestration": "Orchestration",
+        "ui": "AI Web UI",
+    },
+    "data_classification": {
+        "public": "Public",
+        "internal": "Internal",
+        "confidential": "Confidential",
+        "restricted": "Restricted",
+        "unclassified": "Unclassified",
+    },
+    "skip_reason": {
+        "mode_passive_recon_disabled": "Passive Recon Disabled (Mode)",
+        "non_fqdn_demo_host": "Non-FQDN Demo Host",
+        "timeout_or_unreachable": "No TLS / Unreachable",
+        "cdn_waf_third_party_skipped": "CDN / WAF Third-Party Skipped",
+        "dns_nxdomain_or_unresolvable": "DNS Unresolvable (NXDOMAIN)",
+        "out_of_scope_or_private_ip": "Out of Scope / Private IP",
+        "rate_limit_or_output_cap": "Rate Limit / Output Cap",
+    },
+    "tier2_source": {
+        "llm_validated": "Validated LLM",
+        "check_catalog": "Check Catalog",
+        "deterministic_fallback": "Deterministic Fallback",
+    },
+    "severity_source": {
+        "nuclei": "Nuclei Template",
+        "check_catalog": "Check Catalog",
+        "cvss": "CVSS",
+        "epss_kev": "KEV / EPSS",
+    },
+    "confidence": {
+        "verified": "Verified",
+        "likely": "Likely",
+        "informational": "Informational",
+    },
+    "vantage_point": {
+        "demo": "Demo (Isolated)",
+        "external_cloud": "External Cloud",
+        "offline_import": "Offline Import",
+    },
+}
+
+
+def _jinja_format_utc(value: Any, empty: str = "N/A") -> str:
+    if value is None or value == "":
+        return empty
+    if isinstance(value, dt.datetime):
+        parsed = value
+    elif isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return empty
+        try:
+            parsed = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return raw
+    else:
+        return str(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.timezone.utc)
+    else:
+        parsed = parsed.astimezone(dt.timezone.utc)
+    return parsed.strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+_CWE_TOKEN_RE = re.compile(r"\bcwe-(\d+)\b", re.IGNORECASE)
+
+
+def _jinja_upper_cwe(value: Any) -> str:
+    if not value:
+        return "None"
+    return str(value).strip().upper()
+
+
+def _jinja_normalize_cwe_text(value: Any) -> str:
+    if value is None:
+        return ""
+    return _CWE_TOKEN_RE.sub(lambda m: f"CWE-{m.group(1)}", str(value))
+
+
+def _jinja_strip_disclaimer_prefix(value: Any) -> str:
+    text = str(value or "").strip()
+    prefix = "Non-Conclusive Legal Framing Notice:"
+    if text.lower().startswith(prefix.lower()):
+        return text[len(prefix) :].strip()
+    return text
+
+
+def _jinja_human_label(value: Any, category: str = "status") -> str:
+    if value is None or value == "":
+        return "N/A"
+    raw = str(value).strip()
+    category_map = _HTML_LABEL_MAPS.get(category, {})
+    if raw in category_map:
+        return category_map[raw]
+    lower_raw = raw.lower()
+    if lower_raw in category_map:
+        return category_map[lower_raw]
+    if category == "hosting_location":
+        return raw
+    return raw.replace("_", " ").title()
+
+
+def _jinja_format_duration_ms(value: Any) -> str:
+    try:
+        ms = int(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if ms >= 1000:
+        return f"{ms / 1000.0:.1f} s"
+    return f"{ms} ms"
+
+
 _JINJA_ENV = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
     autoescape=select_autoescape(enabled_extensions=("html", "htm", "j2", "xml")),
     trim_blocks=True,
     lstrip_blocks=True,
 )
+_JINJA_ENV.filters["format_utc"] = _jinja_format_utc
+_JINJA_ENV.filters["upper_cwe"] = _jinja_upper_cwe
+_JINJA_ENV.filters["normalize_cwe_text"] = _jinja_normalize_cwe_text
+_JINJA_ENV.filters["strip_disclaimer_prefix"] = _jinja_strip_disclaimer_prefix
+_JINJA_ENV.filters["human_label"] = _jinja_human_label
+_JINJA_ENV.filters["format_duration_ms"] = _jinja_format_duration_ms
 
 SEVERITY_ORDER = {
     "critical": 0,
@@ -252,6 +411,26 @@ async def build_deterministic_scan_report(
     ai_rows = list(ai_res.scalars().all())
     ai_summary = compute_ai_register_summary(ai_rows)
 
+    # Load scan-scoped validated LLM explanations from triage_audit_log (strictly keyed by scan_id, finding_id)
+    scan_triage_by_finding: dict[uuid.UUID, dict[str, Any]] = {}
+    if scan.triage_status == "completed":
+        triage_res = await session.execute(
+            select(TriageAuditLog)
+            .where(
+                TriageAuditLog.scan_id == scan_id,
+                TriageAuditLog.validation_outcome == "accepted",
+                TriageAuditLog.finding_id.is_not(None),
+            )
+            .order_by(TriageAuditLog.created_at.desc())
+        )
+        for audit_row in triage_res.scalars().all():
+            if (
+                audit_row.finding_id is not None
+                and audit_row.finding_id not in scan_triage_by_finding
+                and isinstance(audit_row.explanation_json, dict)
+            ):
+                scan_triage_by_finding[audit_row.finding_id] = audit_row.explanation_json
+
     # Deduplicate observations per finding_id within this scan (keep latest observation)
     seen_finding_ids: set[uuid.UUID] = set()
     finding_blocks: list[FindingReportBlock] = []
@@ -337,7 +516,11 @@ async def build_deterministic_scan_report(
             gov_summary = gov_txt
 
         # Include provenance-badged validated LLM explanation ONLY when this scan completed triage
-        llm_data = finding.llm_explanation_json
+        llm_data = scan_triage_by_finding.get(finding.id)
+        if llm_data is None and isinstance(finding.llm_explanation_json, dict):
+            if finding.llm_explanation_json.get("scan_id") == str(scan.id):
+                llm_data = finding.llm_explanation_json
+
         if (
             scan.triage_status == "completed"
             and isinstance(llm_data, dict)
@@ -346,13 +529,19 @@ async def build_deterministic_scan_report(
             and llm_data.get("explanation")
             and llm_data.get("remediation")
         ):
-            provider_mode = str(llm_data.get("provider_mode") or "mock")
-            model_name = str(llm_data.get("model_name") or "unknown")
+            provider_mode = str(llm_data.get("provider_mode") or "mock").strip()
+            raw_model_name = str(llm_data.get("model_name") or "unknown").strip()
+            prefix = f"{provider_mode.lower()}:"
+            model_name = (
+                raw_model_name.split(":", 1)[1].strip()
+                if raw_model_name.lower().startswith(prefix)
+                else raw_model_name
+            ) or "unknown"
             tier2 = Tier2SecurityInterpretation(
                 source="llm_validated",
                 explanation=str(llm_data["explanation"]),
                 remediation=str(llm_data["remediation"]),
-                provenance_badge=f"LLM Validated ({provider_mode}: {model_name})",
+                provenance_badge=f"LLM Validated ({provider_mode} / {model_name})",
                 llm_provenance=LlmProvenanceBadge(
                     provider_mode=provider_mode,
                     model_name=model_name,

@@ -1,0 +1,906 @@
+{
+  "provenance": {
+    "report_format_version": "1.0.0",
+    "generation_mode": "hybrid_llm_validated",
+    "llm_used": true,
+    "generated_at": "2026-12-20T14:35:29.392243Z",
+    "tenant_id": "11111111-1111-1111-1111-111111111111",
+    "tenant_name": "Tenant Alpha Sdn Bhd",
+    "tenant_slug": "tenant-alpha",
+    "scan_id": "dd57098e-21d7-4524-9ff8-f7b36f8deac7",
+    "scan_status": "completed",
+    "triage_status": "completed",
+    "vantage_point": "demo",
+    "enrichment_as_of": "2026-12-20T14:28:12.684701Z",
+    "catalog_version": "malaysia_regulatory_v1.0.0",
+    "started_at": "2026-12-20T14:30:01.883441Z",
+    "completed_at": "2026-12-20T14:31:41.883823Z",
+    "scope_snapshot": {
+      "demo_mode": true,
+      "captured_at": "2026-12-20T14:30:00.610566+00:00",
+      "vantage_point": "demo",
+      "authorized_scopes": [
+        {
+          "scope_id": "81621bf0-205b-4a97-ac02-a19ff485676f",
+          "proof_method": "demo_mode",
+          "ttl_expires_at": "2026-12-21T12:21:42.476841+00:00",
+          "asset_or_domain": "demo-target",
+          "include_subdomains": false
+        },
+        {
+          "scope_id": "987e15bb-669c-4a37-ac37-9a298f1b8f14",
+          "proof_method": "demo_mode",
+          "ttl_expires_at": "2026-12-21T12:21:42.507371+00:00",
+          "asset_or_domain": "demo-shadow-ai",
+          "include_subdomains": false
+        },
+        {
+          "scope_id": "f8f724b2-8ee2-44f9-9359-b16e3048b666",
+          "proof_method": "demo_mode",
+          "ttl_expires_at": "2026-12-21T13:27:22.008015+00:00",
+          "asset_or_domain": "demo-target",
+          "include_subdomains": false
+        }
+      ],
+      "requested_targets": [
+        "demo-target",
+        "demo-shadow-ai"
+      ]
+    },
+    "legal_framing_disclaimer": "Non-Conclusive Legal Framing Notice: This evidence-grounded report records deterministic technical observations from authorized surface scanning and organizational AI inventory declarations. Automated observations do not constitute legal determinations, statutory compliance verdicts, or confirmation of a personal data breach under Malaysian law (including the Cyber Security Act 2024 [Act 854], PDPA 2010 [Act 709] / PDPA [Amendment] Act 2024 [Act A1727], or Computer Crimes Act 1997 [Act 563]). Proposed legislation (such as the Proposed Malaysia AI Governance Bill 2027) is referenced strictly at principle level for readiness planning until enacted. Final compliance conclusions require human organizational, Data Protection Officer (DPO), and qualified legal counsel review."
+  },
+  "executive_summary": {
+    "total_assets": 6,
+    "total_findings": 4,
+    "severity_counts": {
+      "critical": 0,
+      "high": 1,
+      "medium": 0,
+      "low": 0,
+      "info": 3
+    },
+    "kev_flagged_findings": 0,
+    "shadow_ai_findings": 1,
+    "ai_register_summary": {
+      "total": 3,
+      "unverified": 1,
+      "pending_review": 1,
+      "registered": 1,
+      "by_source": {
+        "nuclei_auto": 1,
+        "csv_import": 0,
+        "manual": 2
+      },
+      "by_service_type": {
+        "inference": 1,
+        "vector_db": 0,
+        "orchestration": 1,
+        "ui": 0,
+        "saas_llm": 1
+      }
+    },
+    "regulatory_reference_counts": {
+      "existing_law": 5,
+      "published_policy": 6,
+      "proposed_legislation": 2
+    }
+  },
+  "findings": [
+    {
+      "finding_id": "a26e6a00-282b-450a-b961-d17d4000a9b3",
+      "title": "Unauthenticated Ollama LLM Inference API Exposure",
+      "dedup_fingerprint": "9f245f58787bcf5026c764b6db577447fae6c94ec54f0285056f425bfeb3c8aa",
+      "first_seen": "2026-12-20T12:19:01.168348Z",
+      "last_seen": "2026-12-20T14:31:41.675464Z",
+      "tier_1_technical_evidence": {
+        "target": "http://demo-shadow-ai:11434",
+        "hostname": "demo-shadow-ai",
+        "port": 11434,
+        "scheme": "http",
+        "normalized_endpoint": "/api/tags",
+        "check_id": "ai-ollama-unauth-api",
+        "cve_id": null,
+        "cwe_id": "cwe-306",
+        "severity": "high",
+        "severity_source": "check_catalog",
+        "severity_original": "high",
+        "confidence": "verified",
+        "status": "open",
+        "template_version": "/opt/custom-templates/shadow_ai/ai-ollama-unauth-api.yaml",
+        "kev_date_added": null,
+        "epss_score": null,
+        "epss_percentile": null,
+        "evidence_sha256_hash": "0647f3f826031da5f4fd9d8395f85676381fee4a7207cb91d06615ffbcb8d2b2",
+        "evidence_integrity_verified": true,
+        "observed_at": "2026-12-20T14:31:41.675464Z",
+        "observed_snippet": {
+          "check_id": "ai-ollama-unauth-api",
+          "endpoint": "/api/tags",
+          "extracted_results": [
+            "llama3.1:8b-instruct",
+            "qwen2.5:7b-instruct"
+          ],
+          "hostname": "demo-shadow-ai",
+          "ip": "172.28.3.11",
+          "matched_at": "http://demo-shadow-ai:11434/api/tags",
+          "matcher_name": null,
+          "template_id": "ai-ollama-unauth-api",
+          "timestamp": "2026-12-20T14:31:37.649015045Z",
+          "type": "http"
+        }
+      },
+      "tier_2_security_interpretation": {
+        "source": "llm_validated",
+        "explanation": "[HIGH] External discovery check 'ai-ollama-unauth-api' identified a potentially unauthenticated AI service ('Unauthenticated Ollama LLM Inference API Exposure', service type: inference) at http://demo-shadow-ai:11434/api/tags (cwe-306). Unauthenticated exposure of AI inference, vector, or orchestration interfaces increases the risk of unauthorized model invocation, configuration disclosure, or unmonitored data handling.",
+        "remediation": "Restrict network access to the AI interface behind an authenticated internal reverse proxy or private VPC segment, verify whether the service is approved in the Hybrid AI Asset Governance Register with an assigned business and technical owner, and re-scan after remediation to confirm closure.",
+        "provenance_badge": "LLM Validated (mock / qwen2.5-14b-instruct)",
+        "llm_provenance": {
+          "provider_mode": "mock",
+          "model_name": "qwen2.5-14b-instruct",
+          "validated_at": "2026-12-20T14:31:42.420694+00:00",
+          "deterministic_fallback_available": true,
+          "redaction_counts": {}
+        }
+      },
+      "tier_3_governance_implication": {
+        "summary": "Observed external AI inference service must be reconciled against the approved AI Asset Governance Register, assigned a business and technical owner, and reviewed for approved use-case and data-classification boundaries.",
+        "is_shadow_ai": true,
+        "ai_service_type": "inference",
+        "regulatory_mappings": {
+          "existing_law": [
+            {
+              "framework_name": "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)",
+              "provision_code": "PDPA-S9-SECURITY-PRINCIPLE",
+              "legal_status": "existing_law",
+              "effective_date": "2025-06-01",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Requires organizational review of practical security measures if personal data is processed by this inference service; exposure alone does not establish a personal data breach."
+            },
+            {
+              "framework_name": "Cyber Security Act 2024 (Act 854)",
+              "provision_code": "ACT854-RISK-ASSESSMENT-ACCESS",
+              "legal_status": "existing_law",
+              "effective_date": "2024-08-26",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Supports NCII and enterprise risk assessment review of unauthenticated network-exposed compute interfaces."
+            }
+          ],
+          "published_policy": [
+            {
+              "framework_name": "National AI Action Plan 2026-2030 (AI Nation 2030)",
+              "provision_code": "AI-NATION-2030-E14-INVENTORY",
+              "legal_status": "published_policy",
+              "effective_date": "2026-01-01",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Enabler E14 promotes corporate oversight and visibility of deployed AI systems."
+            },
+            {
+              "framework_name": "National Guidelines on AI Governance and Ethics (AIGE 2024)",
+              "provision_code": "AIGE-2024-ROBUSTNESS-SECURITY",
+              "legal_status": "published_policy",
+              "effective_date": "2024-09-20",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Aligns with AIGE 2024 Robustness, Security, and Accountability principles for deployed AI models."
+            },
+            {
+              "framework_name": "Malaysian Code on Corporate Governance (MCCG 2021)",
+              "provision_code": "MCCG-2021-B-10.1-10.2",
+              "legal_status": "published_policy",
+              "effective_date": "2021-04-28",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Principle B, Practices 10.1 & 10.2 cover effective risk management and internal control visibility over technology assets."
+            }
+          ],
+          "proposed_legislation": [
+            {
+              "framework_name": "Proposed Malaysia AI Governance Bill (2027)",
+              "provision_code": "AI-BILL-2027-PRIN-INVENTORY-ACCESS",
+              "legal_status": "proposed_legislation",
+              "effective_date": null,
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Principle-level readiness mapping for AI system inventory and access governance (proposed legislation only)."
+            }
+          ]
+        }
+      },
+      "tier_4_compliance_conclusion": {
+        "human_review_status": "pending",
+        "requires_human_signoff": true,
+        "determination_notice": "Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach."
+      }
+    },
+    {
+      "finding_id": "01f22b7c-1cbb-46fd-8c13-b9c36c9706b1",
+      "title": "HTTP Missing Security Headers",
+      "dedup_fingerprint": "105ecb3c8df5a54c7abc35495f1bf69611e41776d572f4b0d10579bd5d86b193",
+      "first_seen": "2026-12-20T12:19:01.168348Z",
+      "last_seen": "2026-12-20T14:31:41.675464Z",
+      "tier_1_technical_evidence": {
+        "target": "http://demo-shadow-ai:11434",
+        "hostname": "demo-shadow-ai",
+        "port": 11434,
+        "scheme": "http",
+        "normalized_endpoint": "/",
+        "check_id": "http-missing-security-headers",
+        "cve_id": null,
+        "cwe_id": "CWE-693",
+        "severity": "info",
+        "severity_source": "check_catalog",
+        "severity_original": "info",
+        "confidence": "detected",
+        "status": "open",
+        "template_version": "/opt/nuclei-templates/http/misconfiguration/http-missing-securit",
+        "kev_date_added": null,
+        "epss_score": null,
+        "epss_percentile": null,
+        "evidence_sha256_hash": "0d7985460a912410c35d70d0eaad268293b3af08fbc51252e9d841cc486c6019",
+        "evidence_integrity_verified": true,
+        "observed_at": "2026-12-20T14:31:41.675464Z",
+        "observed_snippet": {
+          "check_id": "http-missing-security-headers",
+          "endpoint": "/",
+          "extracted_results": null,
+          "hostname": "demo-shadow-ai",
+          "ip": "172.28.3.11",
+          "matched_at": "http://demo-shadow-ai:11434",
+          "matcher_name": "content-security-policy",
+          "template_id": "http-missing-security-headers",
+          "timestamp": "2026-12-20T14:31:32.652935018Z",
+          "type": "http"
+        }
+      },
+      "tier_2_security_interpretation": {
+        "source": "llm_validated",
+        "explanation": "[INFO] Authorized surface check 'http-missing-security-headers' observed 'HTTP Missing Security Headers' (CWE-693) on http://demo-shadow-ai:11434/. This technical observation indicates an exposed service surface or configuration weakness that should be reviewed against organizational hardening baselines.",
+        "remediation": "Validate the observed behavior on http://demo-shadow-ai:11434/ with the asset owner, apply vendor patches or configuration hardening to minimize unnecessary exposure and banner/version disclosure, and run an authorized follow-up scan to confirm remediation.",
+        "provenance_badge": "LLM Validated (mock / qwen2.5-14b-instruct)",
+        "llm_provenance": {
+          "provider_mode": "mock",
+          "model_name": "qwen2.5-14b-instruct",
+          "validated_at": "2026-12-20T14:31:42.420694+00:00",
+          "deterministic_fallback_available": true,
+          "redaction_counts": {}
+        }
+      },
+      "tier_3_governance_implication": {
+        "summary": "Missing security headers indicate gaps in standardized web-tier hardening baselines that should be tracked in periodic risk and internal control reviews.",
+        "is_shadow_ai": false,
+        "ai_service_type": null,
+        "regulatory_mappings": {
+          "existing_law": [
+            {
+              "framework_name": "Cyber Security Act 2024 (Act 854)",
+              "provision_code": "ACT854-BASELINE-HARDENING",
+              "legal_status": "existing_law",
+              "effective_date": "2024-08-26",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Baseline web configuration evidence for internal cybersecurity risk management."
+            }
+          ],
+          "published_policy": [
+            {
+              "framework_name": "Malaysian Code on Corporate Governance (MCCG 2021)",
+              "provision_code": "MCCG-2021-B-10.1-10.2",
+              "legal_status": "published_policy",
+              "effective_date": "2021-04-28",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Principle B, Practices 10.1 & 10.2 address internal control baselines across operational systems."
+            }
+          ],
+          "proposed_legislation": []
+        }
+      },
+      "tier_4_compliance_conclusion": {
+        "human_review_status": "pending",
+        "requires_human_signoff": true,
+        "determination_notice": "Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach."
+      }
+    },
+    {
+      "finding_id": "9fc7374b-d2b4-4755-923e-645d296e4495",
+      "title": "HTTP Missing Security Headers",
+      "dedup_fingerprint": "8652dbcf5e114bd77be28d498f1e8fbaac966f3638f59cc9c0bbdf69174a2ff9",
+      "first_seen": "2026-12-20T12:15:30.661115Z",
+      "last_seen": "2026-12-20T14:31:41.675464Z",
+      "tier_1_technical_evidence": {
+        "target": "http://demo-target:3000",
+        "hostname": "demo-target",
+        "port": 3000,
+        "scheme": "http",
+        "normalized_endpoint": "/",
+        "check_id": "http-missing-security-headers",
+        "cve_id": null,
+        "cwe_id": "CWE-693",
+        "severity": "info",
+        "severity_source": "check_catalog",
+        "severity_original": "info",
+        "confidence": "detected",
+        "status": "open",
+        "template_version": "/opt/nuclei-templates/http/misconfiguration/http-missing-securit",
+        "kev_date_added": null,
+        "epss_score": null,
+        "epss_percentile": null,
+        "evidence_sha256_hash": "1d14cc7b331c125439a2154b6b4d763c7c81f6fa85f19c2a86a7d50b19839032",
+        "evidence_integrity_verified": true,
+        "observed_at": "2026-12-20T14:31:41.675464Z",
+        "observed_snippet": {
+          "check_id": "http-missing-security-headers",
+          "endpoint": "/",
+          "extracted_results": null,
+          "hostname": "demo-target",
+          "ip": "172.28.3.10",
+          "matched_at": "http://demo-target:3000",
+          "matcher_name": "permissions-policy",
+          "template_id": "http-missing-security-headers",
+          "timestamp": "2026-12-20T14:30:58.963070696Z",
+          "type": "http"
+        }
+      },
+      "tier_2_security_interpretation": {
+        "source": "llm_validated",
+        "explanation": "[INFO] Authorized surface check 'http-missing-security-headers' observed 'HTTP Missing Security Headers' (CWE-693) on http://demo-target:3000/. This technical observation indicates an exposed service surface or configuration weakness that should be reviewed against organizational hardening baselines.",
+        "remediation": "Validate the observed behavior on http://demo-target:3000/ with the asset owner, apply vendor patches or configuration hardening to minimize unnecessary exposure and banner/version disclosure, and run an authorized follow-up scan to confirm remediation.",
+        "provenance_badge": "LLM Validated (mock / qwen2.5-14b-instruct)",
+        "llm_provenance": {
+          "provider_mode": "mock",
+          "model_name": "qwen2.5-14b-instruct",
+          "validated_at": "2026-12-20T14:31:42.420694+00:00",
+          "deterministic_fallback_available": true,
+          "redaction_counts": {}
+        }
+      },
+      "tier_3_governance_implication": {
+        "summary": "Missing security headers indicate gaps in standardized web-tier hardening baselines that should be tracked in periodic risk and internal control reviews.",
+        "is_shadow_ai": false,
+        "ai_service_type": null,
+        "regulatory_mappings": {
+          "existing_law": [
+            {
+              "framework_name": "Cyber Security Act 2024 (Act 854)",
+              "provision_code": "ACT854-BASELINE-HARDENING",
+              "legal_status": "existing_law",
+              "effective_date": "2024-08-26",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Baseline web configuration evidence for internal cybersecurity risk management."
+            }
+          ],
+          "published_policy": [
+            {
+              "framework_name": "Malaysian Code on Corporate Governance (MCCG 2021)",
+              "provision_code": "MCCG-2021-B-10.1-10.2",
+              "legal_status": "published_policy",
+              "effective_date": "2021-04-28",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Principle B, Practices 10.1 & 10.2 address internal control baselines across operational systems."
+            }
+          ],
+          "proposed_legislation": []
+        }
+      },
+      "tier_4_compliance_conclusion": {
+        "human_review_status": "pending",
+        "requires_human_signoff": true,
+        "determination_notice": "Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach."
+      }
+    },
+    {
+      "finding_id": "8b80ba6f-b45c-428f-b906-82e481421648",
+      "title": "OWASP Juice Shop Application Version Disclosure (Demo Target)",
+      "dedup_fingerprint": "a31dbdde2d30caec95c9c4901e9b1df5bd15e7b37096716e9ef583002be41a6a",
+      "first_seen": "2026-12-20T12:15:30.661115Z",
+      "last_seen": "2026-12-20T14:31:41.675464Z",
+      "tier_1_technical_evidence": {
+        "target": "http://demo-target:3000",
+        "hostname": "demo-target",
+        "port": 3000,
+        "scheme": "http",
+        "normalized_endpoint": "/rest/admin/application-version",
+        "check_id": "juice-shop-surface-version",
+        "cve_id": null,
+        "cwe_id": "cwe-200",
+        "severity": "info",
+        "severity_source": "check_catalog",
+        "severity_original": "info",
+        "confidence": "verified",
+        "status": "open",
+        "template_version": "/opt/custom-templates/demo/juice-shop-surface.yaml",
+        "kev_date_added": null,
+        "epss_score": null,
+        "epss_percentile": null,
+        "evidence_sha256_hash": "b9109ca7d9d558127cf75d27b69499c2d33544807a75381bd7e392b8593c8840",
+        "evidence_integrity_verified": true,
+        "observed_at": "2026-12-20T14:31:41.675464Z",
+        "observed_snippet": {
+          "check_id": "juice-shop-surface-version",
+          "endpoint": "/rest/admin/application-version",
+          "extracted_results": [
+            "17.1.1"
+          ],
+          "hostname": "demo-target",
+          "ip": "172.28.3.10",
+          "matched_at": "http://demo-target:3000/rest/admin/application-version",
+          "matcher_name": null,
+          "template_id": "juice-shop-surface-version",
+          "timestamp": "2026-12-20T14:31:00.124309646Z",
+          "type": "http"
+        }
+      },
+      "tier_2_security_interpretation": {
+        "source": "llm_validated",
+        "explanation": "[INFO] Authorized surface check 'juice-shop-surface-version' observed 'OWASP Juice Shop Application Version Disclosure (Demo Target)' (cwe-200) on http://demo-target:3000/rest/admin/application-version. This technical observation indicates an exposed service surface or configuration weakness that should be reviewed against organizational hardening baselines.",
+        "remediation": "Validate the observed behavior on http://demo-target:3000/rest/admin/application-version with the asset owner, apply vendor patches or configuration hardening to minimize unnecessary exposure and banner/version disclosure, and run an authorized follow-up scan to confirm remediation.",
+        "provenance_badge": "LLM Validated (mock / qwen2.5-14b-instruct)",
+        "llm_provenance": {
+          "provider_mode": "mock",
+          "model_name": "qwen2.5-14b-instruct",
+          "validated_at": "2026-12-20T14:31:42.420694+00:00",
+          "deterministic_fallback_available": true,
+          "redaction_counts": {}
+        }
+      },
+      "tier_3_governance_implication": {
+        "summary": "Publicly readable version endpoints indicate opportunities to tighten external attack-surface hardening standards and baseline web configuration controls.",
+        "is_shadow_ai": false,
+        "ai_service_type": null,
+        "regulatory_mappings": {
+          "existing_law": [
+            {
+              "framework_name": "Cyber Security Act 2024 (Act 854)",
+              "provision_code": "ACT854-SURFACE-HYGIENE",
+              "legal_status": "existing_law",
+              "effective_date": "2024-08-26",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Provides baseline asset and attack-surface hygiene evidence during internal or authorized risk assessments."
+            }
+          ],
+          "published_policy": [
+            {
+              "framework_name": "Malaysian Code on Corporate Governance (MCCG 2021)",
+              "provision_code": "MCCG-2021-B-10.1",
+              "legal_status": "published_policy",
+              "effective_date": "2021-04-28",
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Principle B, Practice 10.1 supports ongoing technology risk monitoring and baseline configuration governance."
+            }
+          ],
+          "proposed_legislation": [
+            {
+              "framework_name": "Proposed Malaysia AI Governance Bill (2027)",
+              "provision_code": "AI-BILL-2027-PRIN-SECURITY-HYGIENE",
+              "legal_status": "proposed_legislation",
+              "effective_date": null,
+              "reviewer": "Project Strata Regulatory Review",
+              "mapping_version": "v1.0.0",
+              "rationale": "Principle-level readiness mapping for general technical security hygiene on host systems."
+            }
+          ]
+        }
+      },
+      "tier_4_compliance_conclusion": {
+        "human_review_status": "pending",
+        "requires_human_signoff": true,
+        "determination_notice": "Pending organizational, Data Protection Officer (DPO), and qualified Malaysian legal counsel sign-off. Automated technical observations are indicators only and do not establish statutory non-compliance or a personal data breach."
+      }
+    }
+  ],
+  "ai_asset_register": {
+    "summary": {
+      "total": 3,
+      "unverified": 1,
+      "pending_review": 1,
+      "registered": 1,
+      "by_source": {
+        "nuclei_auto": 1,
+        "csv_import": 0,
+        "manual": 2
+      },
+      "by_service_type": {
+        "inference": 1,
+        "vector_db": 0,
+        "orchestration": 1,
+        "ui": 0,
+        "saas_llm": 1
+      }
+    },
+    "items": [
+      {
+        "id": "57729b16-3b09-45cf-9537-0c0afa4e62e7",
+        "tenant_id": "11111111-1111-1111-1111-111111111111",
+        "service_name": "Unauthenticated Ollama LLM Inference API Exposure (demo-shadow-ai:11434)",
+        "service_type": "inference",
+        "discovery_source": "nuclei_auto",
+        "host_asset_id": "05551bc1-2743-4792-9524-39a2588f63c5",
+        "external_endpoint": "http://demo-shadow-ai:11434/api/tags",
+        "business_owner": null,
+        "technical_owner": null,
+        "hosting_location": "external_discovered",
+        "data_classification": "unclassified",
+        "approved_use_case": null,
+        "governance_status": "unverified",
+        "source_finding_id": "a26e6a00-282b-450a-b961-d17d4000a9b3",
+        "last_verified_at": "2026-12-20T14:32:26.288590Z",
+        "created_at": "2026-12-20T12:19:01.168348Z",
+        "updated_at": "2026-12-20T14:32:26.288590Z"
+      },
+      {
+        "id": "11111111-1111-1111-aaaa-000000000001",
+        "tenant_id": "11111111-1111-1111-1111-111111111111",
+        "service_name": "Microsoft 365 Copilot",
+        "service_type": "saas_llm",
+        "discovery_source": "manual",
+        "host_asset_id": null,
+        "external_endpoint": "https://copilot.microsoft.com",
+        "business_owner": "Corporate Operations",
+        "technical_owner": "Enterprise IT Platform",
+        "hosting_location": "SaaS (MY / SG Region)",
+        "data_classification": "internal",
+        "approved_use_case": "Approved enterprise productivity assistant for non-restricted internal documentation and meeting summaries.",
+        "governance_status": "registered",
+        "source_finding_id": null,
+        "last_verified_at": "2026-12-20T14:17:52.685655Z",
+        "created_at": "2026-12-20T14:17:52.685655Z",
+        "updated_at": "2026-12-20T14:17:52.685655Z"
+      },
+      {
+        "id": "11111111-1111-1111-aaaa-000000000002",
+        "tenant_id": "11111111-1111-1111-1111-111111111111",
+        "service_name": "Internal HR Policy RAG",
+        "service_type": "orchestration",
+        "discovery_source": "manual",
+        "host_asset_id": null,
+        "external_endpoint": "https://hr-rag.internal.alpha.my",
+        "business_owner": "People & Culture",
+        "technical_owner": "AI Engineering Team",
+        "hosting_location": "On-Prem KL Data Centre",
+        "data_classification": "confidential",
+        "approved_use_case": "Internal HR policy Q&A assistant undergoing DPO PDPA data-minimization review prior to production approval.",
+        "governance_status": "pending_review",
+        "source_finding_id": null,
+        "last_verified_at": "2026-12-20T14:17:52.685655Z",
+        "created_at": "2026-12-20T14:17:52.685655Z",
+        "updated_at": "2026-12-20T14:17:52.685655Z"
+      }
+    ]
+  },
+  "coverage_and_not_assessed": {
+    "tool_runs": [
+      {
+        "tool_run_id": "bc2c8f35-69be-4470-a560-721faca0ea25",
+        "tool_name": "subfinder",
+        "tool_version": "v2.6.7",
+        "exit_status": 0,
+        "targets_attempted_count": 0,
+        "targets_skipped_count": 2,
+        "executed_checks_count": 1,
+        "duration_ms": 0,
+        "started_at": "2026-12-20T14:30:01.925721Z",
+        "completed_at": "2026-12-20T14:30:01.925802Z",
+        "targets_attempted": []
+      },
+      {
+        "tool_run_id": "841d451e-c62a-42b4-b2c5-3e7aa0085143",
+        "tool_name": "dnsx",
+        "tool_version": "1.2.1",
+        "exit_status": 0,
+        "targets_attempted_count": 2,
+        "targets_skipped_count": 0,
+        "executed_checks_count": 2,
+        "duration_ms": 301,
+        "started_at": "2026-12-20T14:30:02.127836Z",
+        "completed_at": "2026-12-20T14:30:02.433236Z",
+        "targets_attempted": [
+          "demo-target",
+          "demo-shadow-ai"
+        ]
+      },
+      {
+        "tool_run_id": "0a76958e-f8ec-4c46-a1fa-82f8a549d9a4",
+        "tool_name": "cdncheck",
+        "tool_version": "v1.1.29",
+        "exit_status": 0,
+        "targets_attempted_count": 2,
+        "targets_skipped_count": 0,
+        "executed_checks_count": 1,
+        "duration_ms": 550,
+        "started_at": "2026-12-20T14:30:02.483195Z",
+        "completed_at": "2026-12-20T14:30:03.034873Z",
+        "targets_attempted": [
+          "172.28.3.10",
+          "172.28.3.11"
+        ]
+      },
+      {
+        "tool_run_id": "cb0842a5-268e-4dc9-a2a3-bbac98ca8034",
+        "tool_name": "checkdmarc",
+        "tool_version": "5.7.1",
+        "exit_status": 0,
+        "targets_attempted_count": 0,
+        "targets_skipped_count": 2,
+        "executed_checks_count": 4,
+        "duration_ms": 0,
+        "started_at": "2026-12-20T14:30:03.161972Z",
+        "completed_at": "2026-12-20T14:30:03.162046Z",
+        "targets_attempted": []
+      },
+      {
+        "tool_run_id": "3e9cac52-ec24-470e-92b7-4bc5acf5ff64",
+        "tool_name": "naabu",
+        "tool_version": "2.3.3",
+        "exit_status": 0,
+        "targets_attempted_count": 2,
+        "targets_skipped_count": 0,
+        "executed_checks_count": 1,
+        "duration_ms": 9323,
+        "started_at": "2026-12-20T14:30:03.187469Z",
+        "completed_at": "2026-12-20T14:30:12.512412Z",
+        "targets_attempted": [
+          "demo-target (172.28.3.10)",
+          "demo-shadow-ai (172.28.3.11)"
+        ]
+      },
+      {
+        "tool_run_id": "9a266b9d-b804-4f53-aca6-f3650be19384",
+        "tool_name": "tlsx",
+        "tool_version": "v1.1.7",
+        "exit_status": 0,
+        "targets_attempted_count": 2,
+        "targets_skipped_count": 2,
+        "executed_checks_count": 5,
+        "duration_ms": 300,
+        "started_at": "2026-12-20T14:30:12.551991Z",
+        "completed_at": "2026-12-20T14:30:12.852264Z",
+        "targets_attempted": [
+          "demo-target:3000",
+          "demo-shadow-ai:11434"
+        ]
+      },
+      {
+        "tool_run_id": "19519651-210b-4864-92fa-177db86bf6d3",
+        "tool_name": "httpx",
+        "tool_version": "v1.6.10",
+        "exit_status": 0,
+        "targets_attempted_count": 2,
+        "targets_skipped_count": 0,
+        "executed_checks_count": 1,
+        "duration_ms": 5377,
+        "started_at": "2026-12-20T14:30:12.881101Z",
+        "completed_at": "2026-12-20T14:30:18.260364Z",
+        "targets_attempted": [
+          "http://demo-target:3000",
+          "http://demo-shadow-ai:11434"
+        ]
+      },
+      {
+        "tool_run_id": "8ff7b230-3552-4865-a654-5fd6da0f55ac",
+        "tool_name": "nuclei",
+        "tool_version": "v3.3.8",
+        "exit_status": 0,
+        "targets_attempted_count": 2,
+        "targets_skipped_count": 0,
+        "executed_checks_count": 386,
+        "duration_ms": 83322,
+        "started_at": "2026-12-20T14:30:18.306116Z",
+        "completed_at": "2026-12-20T14:31:41.656141Z",
+        "targets_attempted": [
+          "http://demo-target:3000",
+          "http://demo-shadow-ai:11434"
+        ]
+      }
+    ],
+    "not_assessed_items": [
+      {
+        "tool_name": "subfinder",
+        "target": "demo-target",
+        "reason": "mode_passive_recon_disabled",
+        "reason_explanation": "Passive internet reconnaissance was disabled by deployment operating mode (DEMO_MODE, offline_import vantage point, or include_subdomains=false).",
+        "detail": "Passive subdomain enumeration disabled under DEMO_MODE=True, VANTAGE_POINT=demo"
+      },
+      {
+        "tool_name": "subfinder",
+        "target": "demo-shadow-ai",
+        "reason": "mode_passive_recon_disabled",
+        "reason_explanation": "Passive internet reconnaissance was disabled by deployment operating mode (DEMO_MODE, offline_import vantage point, or include_subdomains=false).",
+        "detail": "Passive subdomain enumeration disabled under DEMO_MODE=True, VANTAGE_POINT=demo"
+      },
+      {
+        "tool_name": "checkdmarc",
+        "target": "demo-target",
+        "reason": "non_fqdn_demo_host",
+        "reason_explanation": "Target is a non-FQDN or isolated local demo container hostname; public DNS email security checks (SPF/DMARC/DNSSEC) are not applicable.",
+        "detail": "Non-FQDN or demo container host; SPF/DMARC/DNSSEC email audit skipped"
+      },
+      {
+        "tool_name": "checkdmarc",
+        "target": "demo-shadow-ai",
+        "reason": "non_fqdn_demo_host",
+        "reason_explanation": "Target is a non-FQDN or isolated local demo container hostname; public DNS email security checks (SPF/DMARC/DNSSEC) are not applicable.",
+        "detail": "Non-FQDN or demo container host; SPF/DMARC/DNSSEC email audit skipped"
+      },
+      {
+        "tool_name": "tlsx",
+        "target": "demo-target:3000",
+        "reason": "timeout_or_unreachable",
+        "reason_explanation": "Target did not respond within the configured stage timeout or did not establish a compatible protocol handshake (for example, TLS probe on a plaintext HTTP port).",
+        "detail": "No TLS handshake established (plaintext HTTP or port closed)"
+      },
+      {
+        "tool_name": "tlsx",
+        "target": "demo-shadow-ai:11434",
+        "reason": "timeout_or_unreachable",
+        "reason_explanation": "Target did not respond within the configured stage timeout or did not establish a compatible protocol handshake (for example, TLS probe on a plaintext HTTP port).",
+        "detail": "No TLS handshake established (plaintext HTTP or port closed)"
+      }
+    ],
+    "not_assessed_counts_by_reason": {
+      "mode_passive_recon_disabled": 2,
+      "non_fqdn_demo_host": 2,
+      "timeout_or_unreachable": 2
+    },
+    "inherent_scope_exclusions": [
+      "Authenticated application workflows, role-based authorization logic, and deep active DAST exploitation (deferred beyond v1.0).",
+      "Internal private corporate networks, endpoint devices, and east-west services not reachable from the declared scan vantage point.",
+      "Undeclared internal or third-party SaaS AI subscriptions not entered into the Hybrid AI Asset Governance Register via CSV or manual registration.",
+      "AI model safety, adversarial red-teaming, bias benchmarking, and training-corpus inspection (deferred beyond v1.0).",
+      "Legal determination of personal data presence or statutory breach notification triggers (requires DPO and legal counsel investigation)."
+    ]
+  },
+  "regulatory_index": {
+    "existing_law": [
+      {
+        "framework_name": "Cyber Security Act 2024 (Act 854)",
+        "legal_status": "existing_law",
+        "effective_date": "2024-08-26",
+        "notes": "Enacted Malaysian statute governing National Critical Information Infrastructure (NCII) risk assessments, incident readiness, and NACSA-regulated cybersecurity services. Technical evidence supports internal or NACSA-approved audit review.",
+        "referenced_finding_count": 4,
+        "referenced_provisions": [
+          "ACT854-BASELINE-HARDENING",
+          "ACT854-RISK-ASSESSMENT-ACCESS",
+          "ACT854-SURFACE-HYGIENE"
+        ]
+      },
+      {
+        "framework_name": "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)",
+        "legal_status": "existing_law",
+        "effective_date": "2025-06-01",
+        "notes": "Commenced in stages (2025-01-01, 2025-04-01, and 2025-06-01 for mandatory data breach notification and DPO appointment duties). Exposed technical services are security indicators only and are never equated to a personal data breach.",
+        "referenced_finding_count": 1,
+        "referenced_provisions": [
+          "PDPA-S9-SECURITY-PRINCIPLE"
+        ]
+      },
+      {
+        "framework_name": "Computer Crimes Act 1997 (Act 563)",
+        "legal_status": "existing_law",
+        "effective_date": "2000-06-01",
+        "notes": "Governs unauthorized access to computer material and requires documented human-confirmed scope authorization prior to active security assessment.",
+        "referenced_finding_count": 0,
+        "referenced_provisions": []
+      }
+    ],
+    "published_policy": [
+      {
+        "framework_name": "National AI Action Plan 2026-2030 (AI Nation 2030)",
+        "legal_status": "published_policy",
+        "effective_date": "2026-01-01",
+        "notes": "Published national policy framework; Enabler E14 emphasizes corporate AI governance, inventory visibility, and accountability controls.",
+        "referenced_finding_count": 1,
+        "referenced_provisions": [
+          "AI-NATION-2030-E14-INVENTORY"
+        ]
+      },
+      {
+        "framework_name": "National Guidelines on AI Governance and Ethics (AIGE 2024)",
+        "legal_status": "published_policy",
+        "effective_date": "2024-09-20",
+        "notes": "Published Malaysian guidelines outlining responsible AI principles including Accountability, Robustness & Security, Privacy, and Transparency.",
+        "referenced_finding_count": 1,
+        "referenced_provisions": [
+          "AIGE-2024-ROBUSTNESS-SECURITY"
+        ]
+      },
+      {
+        "framework_name": "Malaysian Code on Corporate Governance (MCCG 2021)",
+        "legal_status": "published_policy",
+        "effective_date": "2021-04-28",
+        "notes": "Securities Commission Malaysia corporate governance code; Principle B, Practices 10.1 and 10.2 address board-level risk management and internal control frameworks.",
+        "referenced_finding_count": 4,
+        "referenced_provisions": [
+          "MCCG-2021-B-10.1",
+          "MCCG-2021-B-10.1-10.2"
+        ]
+      }
+    ],
+    "proposed_legislation": [
+      {
+        "framework_name": "Proposed Malaysia AI Governance Bill (2027)",
+        "legal_status": "proposed_legislation",
+        "effective_date": null,
+        "notes": "Proposed legislation (planned tabling 2027). Mapped strictly at principle level for forward-looking readiness only; not binding law until enacted.",
+        "referenced_finding_count": 2,
+        "referenced_provisions": [
+          "AI-BILL-2027-PRIN-INVENTORY-ACCESS",
+          "AI-BILL-2027-PRIN-SECURITY-HYGIENE"
+        ]
+      }
+    ]
+  },
+  "assets": [
+    {
+      "id": "e5505077-5113-4808-a65a-9eb02e4c208a",
+      "hostname": "demo-shadow-ai",
+      "port": 0,
+      "scheme": "dns",
+      "last_resolved_ip": "172.28.3.11",
+      "is_cdn_waf": false,
+      "cdn_provider": null,
+      "tech_stack": []
+    },
+    {
+      "id": "05551bc1-2743-4792-9524-39a2588f63c5",
+      "hostname": "demo-shadow-ai",
+      "port": 11434,
+      "scheme": "http",
+      "last_resolved_ip": "172.28.3.11",
+      "is_cdn_waf": false,
+      "cdn_provider": null,
+      "tech_stack": []
+    },
+    {
+      "id": "30ff2925-6c0e-4508-97cb-9e75afbe0102",
+      "hostname": "demo-shadow-ai",
+      "port": 11434,
+      "scheme": "tcp",
+      "last_resolved_ip": "172.28.3.11",
+      "is_cdn_waf": false,
+      "cdn_provider": null,
+      "tech_stack": []
+    },
+    {
+      "id": "3f3441ca-31a5-4da2-9ad8-39cad285dd83",
+      "hostname": "demo-target",
+      "port": 0,
+      "scheme": "dns",
+      "last_resolved_ip": "172.28.3.10",
+      "is_cdn_waf": false,
+      "cdn_provider": null,
+      "tech_stack": []
+    },
+    {
+      "id": "65a2f719-a4e0-460b-80b5-1eef302c6f8d",
+      "hostname": "demo-target",
+      "port": 3000,
+      "scheme": "http",
+      "last_resolved_ip": "172.28.3.10",
+      "is_cdn_waf": false,
+      "cdn_provider": null,
+      "tech_stack": [
+        "Cloudflare",
+        "Osano:3.1.0",
+        "cdnjs",
+        "jQuery"
+      ]
+    },
+    {
+      "id": "dc88ec1d-54b7-48ed-9982-6ad06c5c9f38",
+      "hostname": "demo-target",
+      "port": 3000,
+      "scheme": "tcp",
+      "last_resolved_ip": "172.28.3.10",
+      "is_cdn_waf": false,
+      "cdn_provider": null,
+      "tech_stack": []
+    }
+  ]
+}

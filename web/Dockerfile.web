@@ -2,10 +2,14 @@ FROM node:20.18-alpine AS build
 WORKDIR /app
 ENV NODE_OPTIONS="--max-old-space-size=512"
 
+ARG VITE_STATIC_DEMO=false
+ENV VITE_STATIC_DEMO=${VITE_STATIC_DEMO}
+
 COPY package.json ./
 RUN npm install --no-audit --no-fund
 
 COPY tsconfig.json vite.config.ts tailwind.config.js postcss.config.js index.html ./
+COPY public ./public
 COPY src ./src
 RUN npm run build
 

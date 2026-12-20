@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import User
-from app.db.session import get_db_session, set_auth_lookup_context
+from app.db.models import Tenant, User
+from app.db.session import get_db_session, set_auth_lookup_context, set_tenant_context
 from app.schemas.auth import LoginRequest, TokenResponse, UserMeResponse
 from app.security.auth import CurrentUser, create_access_token, get_current_user, verify_password
 
@@ -43,10 +43,24 @@ async def login(
 
 
 @router.get("/me", response_model=UserMeResponse)
-async def get_me(user: CurrentUser = Depends(get_current_user)) -> UserMeResponse:
+async def get_me(
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> UserMeResponse:
+    tenant_name: str | None = None
+    tenant_slug: str | None = None
+    async with session.begin():
+        await set_tenant_context(session, user.tenant_id)
+        t_res = await session.execute(select(Tenant).where(Tenant.id == user.tenant_id))
+        tenant = t_res.scalar_one_or_none()
+        if tenant is not None:
+            tenant_name = tenant.name
+            tenant_slug = tenant.slug
     return UserMeResponse(
         user_id=user.user_id,
         tenant_id=user.tenant_id,
+        tenant_name=tenant_name,
+        tenant_slug=tenant_slug,
         email=user.email,
         role=user.role,
     )

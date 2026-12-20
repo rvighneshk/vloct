@@ -28,7 +28,8 @@ def _target_urls_for_host(
     is_cdn: bool = False,
 ) -> list[str]:
     if demo_mode:
-        ports = open_ports or [3000]
+        default_ports = [11434] if host == "demo-shadow-ai" else [3000]
+        ports = open_ports or default_ports
         return [f"http://{host}:{p}" for p in ports if p not in NON_HTTP_PORTS]
 
     if is_cdn or not open_ports:

@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.db.models import AiAssetRegister, Asset, CheckCatalog, Finding, Scan, Tenant, User
+from app.db.models import AiAssetRegister, Asset, CheckCatalog, Finding, Scan, ScopeAuthorization, Tenant, User
 from app.db.session import session_scope, set_auth_lookup_context, set_tenant_context
 from app.schemas.worker import FindingIngest, ToolRunIngest, WorkerIngestRequest
 from app.security.auth import hash_password
@@ -45,12 +45,16 @@ async def _login(client: httpx.AsyncClient, email: str, password: str) -> str:
     return str(resp.json()["access_token"])
 
 
-async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+async def _ensure_demo_scope(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    domain: str = "demo-target",
+) -> str:
     resp = await client.post(
         "/api/v1/scopes",
         headers=headers,
         json={
-            "asset_or_domain": "demo-target",
+            "asset_or_domain": domain,
             "include_subdomains": False,
             "proof_method": "demo_mode",
             "ttl_hours": 24,
@@ -58,18 +62,20 @@ async def _ensure_demo_scope(client: httpx.AsyncClient, headers: dict[str, str])
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["verification_status"] == "verified"
+    return str(resp.json()["id"])
 
 
 async def _run_and_wait_scan(
     client: httpx.AsyncClient,
     headers: dict[str, str],
     *,
+    targets: list[str] | None = None,
     timeout_polls: int = 90,
 ) -> dict:
     create_resp = await client.post(
         "/api/v1/scans",
         headers=headers,
-        json={"targets": ["demo-target"]},
+        json={"targets": targets or ["demo-target"]},
     )
     assert create_resp.status_code == 201, create_resp.text
     scan_id = create_resp.json()["id"]
@@ -369,123 +375,126 @@ async def test_hybrid_ai_register_csv_formula_neutralization_manual_crud_and_rls
 
     unique_suffix = uuid.uuid4().hex[:6]
     manual_name = f"ChatGPT Team {unique_suffix}"
+    created_ai_ids: list[str] = []
 
-    # 1. Auditor cannot create manual AI asset (403)
-    auditor_post = await api_client.post(
-        "/api/v1/ai-register",
-        headers=auditor_headers,
-        json={"service_name": manual_name, "service_type": "saas_llm"},
-    )
-    assert auditor_post.status_code == 403
+    try:
+        # 1. Auditor cannot create manual AI asset (403)
+        auditor_post = await api_client.post(
+            "/api/v1/ai-register",
+            headers=auditor_headers,
+            json={"service_name": manual_name, "service_type": "saas_llm"},
+        )
+        assert auditor_post.status_code == 403
 
-    # 2. Admin creates manual SaaS AI entry
-    create_resp = await api_client.post(
-        "/api/v1/ai-register",
-        headers=alpha_headers,
-        json={
-            "service_name": manual_name,
-            "service_type": "saas_llm",
-            "external_endpoint": "https://chatgpt.com",
-            "business_owner": "Digital Transformation Office",
-            "technical_owner": "Enterprise IT Security",
-            "hosting_location": "SaaS (OpenAI Enterprise)",
-            "data_classification": "internal",
-            "approved_use_case": "Drafting non-confidential internal documentation",
-            "governance_status": "registered",
-        },
-    )
-    assert create_resp.status_code == 201, create_resp.text
-    manual_asset = create_resp.json()
-    manual_id = manual_asset["id"]
-    assert manual_asset["discovery_source"] == "manual"
-    assert manual_asset["governance_status"] == "registered"
+        # 2. Admin creates manual SaaS AI entry
+        create_resp = await api_client.post(
+            "/api/v1/ai-register",
+            headers=alpha_headers,
+            json={
+                "service_name": manual_name,
+                "service_type": "saas_llm",
+                "external_endpoint": "https://chatgpt.com",
+                "business_owner": "Digital Transformation Office",
+                "technical_owner": "Enterprise IT Security",
+                "hosting_location": "SaaS (OpenAI Enterprise)",
+                "data_classification": "internal",
+                "approved_use_case": "Drafting non-confidential internal documentation",
+                "governance_status": "registered",
+            },
+        )
+        assert create_resp.status_code == 201, create_resp.text
+        manual_asset = create_resp.json()
+        manual_id = manual_asset["id"]
+        created_ai_ids.append(manual_id)
+        assert manual_asset["discovery_source"] == "manual"
+        assert manual_asset["governance_status"] == "registered"
 
-    # 3. Duplicate manual creation returns 409 Conflict
-    dup_resp = await api_client.post(
-        "/api/v1/ai-register",
-        headers=alpha_headers,
-        json={"service_name": manual_name.lower(), "service_type": "saas_llm"},
-    )
-    assert dup_resp.status_code == 409
+        # 3. Duplicate manual creation returns 409 Conflict
+        dup_resp = await api_client.post(
+            "/api/v1/ai-register",
+            headers=alpha_headers,
+            json={"service_name": manual_name.lower(), "service_type": "saas_llm"},
+        )
+        assert dup_resp.status_code == 409
 
-    # 4. CSV import with formula injection payloads + valid SaaS/internal rows + 1 invalid row
-    csv_content = (
-        "service_name,service_type,external_endpoint,business_owner,technical_owner,"
-        "hosting_location,data_classification,approved_use_case,governance_status\n"
-        f"Microsoft 365 Copilot {unique_suffix},saas_llm,https://copilot.microsoft.com,"
-        "Corporate Ops,IT Platform,SaaS (MY/SG Region),confidential,"
-        "Approved enterprise productivity assistant,registered\n"
-        f"=CMD|' /C calc'!A0 {unique_suffix},orchestration,https://rag.internal.local,"
-        "+DangerousOwner,@TechLead,On-Prem KL DC,restricted,=SUM(1+1),pending_review\n"
-        "Invalid Row Missing Type,not_a_real_type,,Owner,Tech,MY,internal,Test,pending_review\n"
-    ).encode("utf-8")
+        # 4. CSV import with formula injection payloads + valid SaaS/internal rows + 1 invalid row
+        csv_content = (
+            "service_name,service_type,external_endpoint,business_owner,technical_owner,"
+            "hosting_location,data_classification,approved_use_case,governance_status\n"
+            f"Microsoft 365 Copilot {unique_suffix},saas_llm,https://copilot.microsoft.com,"
+            "Corporate Ops,IT Platform,SaaS (MY/SG Region),confidential,"
+            "Approved enterprise productivity assistant,registered\n"
+            f"=CMD|' /C calc'!A0 {unique_suffix},orchestration,https://rag.internal.local,"
+            "+DangerousOwner,@TechLead,On-Prem KL DC,restricted,=SUM(1+1),pending_review\n"
+            "Invalid Row Missing Type,not_a_real_type,,Owner,Tech,MY,internal,Test,pending_review\n"
+        ).encode("utf-8")
 
-    csv_resp = await api_client.post(
-        "/api/v1/ai-register/import-csv",
-        headers=alpha_headers,
-        files={"file": ("ai_inventory.csv", csv_content, "text/csv")},
-    )
-    assert csv_resp.status_code == 200, csv_resp.text
-    csv_body = csv_resp.json()
-    assert csv_body["imported_count"] == 2
-    assert csv_body["rows_skipped"] == 1
-    assert len(csv_body["errors"]) == 1
+        csv_resp = await api_client.post(
+            "/api/v1/ai-register/import-csv",
+            headers=alpha_headers,
+            files={"file": ("ai_inventory.csv", csv_content, "text/csv")},
+        )
+        assert csv_resp.status_code == 200, csv_resp.text
+        csv_body = csv_resp.json()
+        for item in csv_body["items"]:
+            created_ai_ids.append(item["id"])
+        assert csv_body["imported_count"] == 2
+        assert csv_body["rows_skipped"] == 1
+        assert len(csv_body["errors"]) == 1
 
-    # Verify formula-injection payloads were neutralized (leading apostrophe, never raw =/+/@)
-    formula_item = next(i for i in csv_body["items"] if i["service_type"] == "orchestration")
-    assert formula_item["service_name"].startswith("'=CMD")
-    assert formula_item["business_owner"].startswith("'+DangerousOwner")
-    assert formula_item["technical_owner"].startswith("'@TechLead")
-    assert formula_item["approved_use_case"].startswith("'=SUM(1+1)")
-    assert formula_item["discovery_source"] == "csv_import"
+        # Verify formula-injection payloads were neutralized (leading apostrophe, never raw =/+/@)
+        formula_item = next(i for i in csv_body["items"] if i["service_type"] == "orchestration")
+        assert formula_item["service_name"].startswith("'=CMD")
+        assert formula_item["business_owner"].startswith("'+DangerousOwner")
+        assert formula_item["technical_owner"].startswith("'@TechLead")
+        assert formula_item["approved_use_case"].startswith("'=SUM(1+1)")
+        assert formula_item["discovery_source"] == "csv_import"
 
-    # Re-importing the exact same CSV is idempotent (same IDs updated, not duplicated)
-    csv_resp_2 = await api_client.post(
-        "/api/v1/ai-register/import-csv",
-        headers=alpha_headers,
-        files={"file": ("ai_inventory.csv", csv_content, "text/csv")},
-    )
-    assert csv_resp_2.status_code == 200
-    assert {i["id"] for i in csv_resp_2.json()["items"]} == {i["id"] for i in csv_body["items"]}
+        # Re-importing the exact same CSV is idempotent (same IDs updated, not duplicated)
+        csv_resp_2 = await api_client.post(
+            "/api/v1/ai-register/import-csv",
+            headers=alpha_headers,
+            files={"file": ("ai_inventory.csv", csv_content, "text/csv")},
+        )
+        assert csv_resp_2.status_code == 200
+        assert {i["id"] for i in csv_resp_2.json()["items"]} == {i["id"] for i in csv_body["items"]}
 
-    # 5. Patch governance status on CSV-imported item
-    patch_resp = await api_client.patch(
-        f"/api/v1/ai-register/{formula_item['id']}",
-        headers=alpha_headers,
-        json={"governance_status": "registered", "business_owner": "AI Governance Committee"},
-    )
-    assert patch_resp.status_code == 200
-    assert patch_resp.json()["governance_status"] == "registered"
-    assert patch_resp.json()["business_owner"] == "AI Governance Committee"
+        # 5. Patch governance status on CSV-imported item
+        patch_resp = await api_client.patch(
+            f"/api/v1/ai-register/{formula_item['id']}",
+            headers=alpha_headers,
+            json={"governance_status": "registered", "business_owner": "AI Governance Committee"},
+        )
+        assert patch_resp.status_code == 200
+        assert patch_resp.json()["governance_status"] == "registered"
+        assert patch_resp.json()["business_owner"] == "AI Governance Committee"
 
-    # 6. Auditor can list register and see manual + csv_import combined
-    list_resp = await api_client.get("/api/v1/ai-register", headers=auditor_headers)
-    assert list_resp.status_code == 200
-    list_body = list_resp.json()
-    listed_ids = {i["id"] for i in list_body["items"]}
-    assert manual_id in listed_ids
-    assert formula_item["id"] in listed_ids
-    assert list_body["summary"]["by_source"]["manual"] >= 1
-    assert list_body["summary"]["by_source"]["csv_import"] >= 2
+        # 6. Auditor can list register and see manual + csv_import combined
+        list_resp = await api_client.get("/api/v1/ai-register", headers=auditor_headers)
+        assert list_resp.status_code == 200
+        list_body = list_resp.json()
+        listed_ids = {i["id"] for i in list_body["items"]}
+        assert manual_id in listed_ids
+        assert formula_item["id"] in listed_ids
+        assert list_body["summary"]["by_source"]["manual"] >= 1
+        assert list_body["summary"]["by_source"]["csv_import"] >= 2
 
-    # 7. Strict RLS isolation: Tenant Beta cannot view, patch, or delete Tenant Alpha's AI register rows
-    beta_get = await api_client.get(f"/api/v1/ai-register/{manual_id}", headers=beta_headers)
-    assert beta_get.status_code == 404
-    beta_patch = await api_client.patch(
-        f"/api/v1/ai-register/{manual_id}",
-        headers=beta_headers,
-        json={"governance_status": "unverified"},
-    )
-    assert beta_patch.status_code == 404
-    beta_list = await api_client.get("/api/v1/ai-register", headers=beta_headers)
-    assert beta_list.status_code == 200
-    assert manual_id not in {i["id"] for i in beta_list.json()["items"]}
-
-    # Clean up the formula test item so report stays clean for demo display
-    del_resp = await api_client.delete(
-        f"/api/v1/ai-register/{formula_item['id']}", headers=alpha_headers
-    )
-    assert del_resp.status_code == 204
+        # 7. Strict RLS isolation: Tenant Beta cannot view, patch, or delete Tenant Alpha's AI register rows
+        beta_get = await api_client.get(f"/api/v1/ai-register/{manual_id}", headers=beta_headers)
+        assert beta_get.status_code == 404
+        beta_patch = await api_client.patch(
+            f"/api/v1/ai-register/{manual_id}",
+            headers=beta_headers,
+            json={"governance_status": "unverified"},
+        )
+        assert beta_patch.status_code == 404
+        beta_list = await api_client.get("/api/v1/ai-register", headers=beta_headers)
+        assert beta_list.status_code == 200
+        assert manual_id not in {i["id"] for i in beta_list.json()["items"]}
+    finally:
+        # Clean up ALL test-created AI register entries so dev DB stays completely clean
+        for ai_id in created_ai_ids:
+            await api_client.delete(f"/api/v1/ai-register/{ai_id}", headers=alpha_headers)
 
 
 @pytest.mark.asyncio
@@ -516,99 +525,139 @@ async def test_m3_demo_target_deterministic_report_json_and_html(
     )
     assert upload_resp.status_code == 200, upload_resp.text
 
-    await _ensure_demo_scope(api_client, alpha_headers)
-    scan = await _run_and_wait_scan(api_client, alpha_headers)
-    assert scan["status"] in ("completed", "partial"), f"Scan failed: {scan}"
-    scan_id = scan["id"]
+    created_scope_ids: list[str] = []
+    scan_id: str | None = None
+    try:
+        created_scope_ids.append(await _ensure_demo_scope(api_client, alpha_headers, "demo-target"))
+        created_scope_ids.append(await _ensure_demo_scope(api_client, alpha_headers, "demo-shadow-ai"))
+        scan = await _run_and_wait_scan(
+            api_client,
+            alpha_headers,
+            targets=["demo-target", "demo-shadow-ai"],
+        )
+        assert scan["status"] in ("completed", "partial"), f"Scan failed: {scan}"
+        scan_id = scan["id"]
 
-    # Tenant Beta must NOT be able to access Tenant Alpha's JSON or HTML report (RLS)
-    assert (await api_client.get(f"/api/v1/scans/{scan_id}/report.json", headers=beta_headers)).status_code == 404
-    assert (await api_client.get(f"/api/v1/scans/{scan_id}/report.html", headers=beta_headers)).status_code == 404
+        # Tenant Beta must NOT be able to access Tenant Alpha's JSON or HTML report (RLS)
+        assert (await api_client.get(f"/api/v1/scans/{scan_id}/report.json", headers=beta_headers)).status_code == 404
+        assert (await api_client.get(f"/api/v1/scans/{scan_id}/report.html", headers=beta_headers)).status_code == 404
 
-    # Fetch deterministic JSON report
-    json_resp = await api_client.get(f"/api/v1/scans/{scan_id}/report.json", headers=alpha_headers)
-    assert json_resp.status_code == 200, json_resp.text
-    report = json_resp.json()
+        # Fetch deterministic JSON report
+        json_resp = await api_client.get(f"/api/v1/scans/{scan_id}/report.json", headers=alpha_headers)
+        assert json_resp.status_code == 200, json_resp.text
+        report = json_resp.json()
 
-    # 1. Provenance & zero-LLM assertions
-    prov = report["provenance"]
-    assert prov["generation_mode"] == "deterministic"
-    assert prov["llm_used"] is False
-    assert prov["vantage_point"] == "demo"
-    assert prov["enrichment_as_of"] is not None
-    assert prov["catalog_version"] == "malaysia_regulatory_v1.0.0"
-    assert prov["scan_id"] == scan_id
+        # 1. Provenance & zero-LLM assertions
+        prov = report["provenance"]
+        assert prov["generation_mode"] == "deterministic"
+        assert prov["llm_used"] is False
+        assert prov["vantage_point"] == "demo"
+        assert prov["enrichment_as_of"] is not None
+        assert prov["catalog_version"] == "malaysia_regulatory_v1.0.0"
+        assert prov["scan_id"] == scan_id
 
-    # 2. Findings with 4-tier non-conclusive framing & evidence SHA-256 verification
-    assert report["executive_summary"]["total_findings"] >= 1
-    assert len(report["findings"]) >= 1
-    juice_finding = next(
-        (
-            f
-            for f in report["findings"]
-            if f["tier_1_technical_evidence"]["check_id"] == "juice-shop-surface-version"
-        ),
-        None,
-    )
-    assert juice_finding is not None, "Expected juice-shop-surface-version finding on demo-target"
-    assert juice_finding["tier_1_technical_evidence"]["evidence_integrity_verified"] is True
-    assert len(juice_finding["tier_1_technical_evidence"]["evidence_sha256_hash"]) == 64
-    assert juice_finding["tier_2_security_interpretation"]["source"] == "check_catalog"
-    assert len(juice_finding["tier_3_governance_implication"]["regulatory_mappings"]["existing_law"]) >= 1
-    assert len(juice_finding["tier_3_governance_implication"]["regulatory_mappings"]["published_policy"]) >= 1
-    assert len(juice_finding["tier_3_governance_implication"]["regulatory_mappings"]["proposed_legislation"]) >= 1
-    assert juice_finding["tier_4_compliance_conclusion"]["requires_human_signoff"] is True
+        # 2. Findings with 4-tier non-conclusive framing & evidence SHA-256 verification
+        assert report["executive_summary"]["total_findings"] >= 2
+        assert report["executive_summary"]["shadow_ai_findings"] >= 1
+        assert len(report["findings"]) >= 2
+        juice_finding = next(
+            (
+                f
+                for f in report["findings"]
+                if f["tier_1_technical_evidence"]["check_id"] == "juice-shop-surface-version"
+            ),
+            None,
+        )
+        assert juice_finding is not None, "Expected juice-shop-surface-version finding on demo-target"
+        assert juice_finding["tier_1_technical_evidence"]["evidence_integrity_verified"] is True
+        assert len(juice_finding["tier_1_technical_evidence"]["evidence_sha256_hash"]) == 64
+        assert juice_finding["tier_2_security_interpretation"]["source"] == "check_catalog"
+        assert len(juice_finding["tier_3_governance_implication"]["regulatory_mappings"]["existing_law"]) >= 1
+        assert len(juice_finding["tier_3_governance_implication"]["regulatory_mappings"]["published_policy"]) >= 1
+        assert len(juice_finding["tier_3_governance_implication"]["regulatory_mappings"]["proposed_legislation"]) >= 1
+        assert juice_finding["tier_4_compliance_conclusion"]["requires_human_signoff"] is True
 
-    # 3. Hybrid AI Asset Register included in report
-    assert report["ai_asset_register"]["summary"]["total"] >= 1
+        shadow_ai_finding = next(
+            (
+                f
+                for f in report["findings"]
+                if f["tier_1_technical_evidence"]["check_id"] == "ai-ollama-unauth-api"
+            ),
+            None,
+        )
+        assert shadow_ai_finding is not None, "Expected ai-ollama-unauth-api finding on demo-shadow-ai"
+        assert shadow_ai_finding["tier_3_governance_implication"]["is_shadow_ai"] is True
 
-    # 4. Mandatory Coverage & Not-Assessed section
-    coverage = report["coverage_and_not_assessed"]
-    tool_names = {tr["tool_name"] for tr in coverage["tool_runs"]}
-    assert {"subfinder", "dnsx", "cdncheck", "checkdmarc", "naabu", "tlsx", "httpx", "nuclei"}.issubset(
-        tool_names
-    )
-    skip_reasons = {item["reason"] for item in coverage["not_assessed_items"]}
-    assert "mode_passive_recon_disabled" in skip_reasons
-    assert "non_fqdn_demo_host" in skip_reasons
-    assert len(coverage["inherent_scope_exclusions"]) >= 3
+        # 3. Hybrid AI Asset Register auto-populated by nuclei_auto from demo-shadow-ai
+        assert report["ai_asset_register"]["summary"]["total"] >= 1
+        assert report["ai_asset_register"]["summary"]["by_source"]["nuclei_auto"] >= 1
 
-    # 5. Strictly partitioned Regulatory Reference Index
-    reg_idx = report["regulatory_index"]
-    assert any("Cyber Security Act 2024" in f["framework_name"] for f in reg_idx["existing_law"])
-    assert any("PDPA" in f["framework_name"] for f in reg_idx["existing_law"])
-    assert any("MCCG 2021" in f["framework_name"] for f in reg_idx["published_policy"])
-    assert any("AI Nation 2030" in f["framework_name"] for f in reg_idx["published_policy"])
-    assert any(
-        "Proposed Malaysia AI Governance Bill (2027)" in f["framework_name"]
-        and f["effective_date"] is None
-        for f in reg_idx["proposed_legislation"]
-    )
+        # 4. Mandatory Coverage & Not-Assessed section
+        coverage = report["coverage_and_not_assessed"]
+        tool_names = {tr["tool_name"] for tr in coverage["tool_runs"]}
+        assert {"subfinder", "dnsx", "cdncheck", "checkdmarc", "naabu", "tlsx", "httpx", "nuclei"}.issubset(
+            tool_names
+        )
+        skip_reasons = {item["reason"] for item in coverage["not_assessed_items"]}
+        assert "mode_passive_recon_disabled" in skip_reasons
+        assert "non_fqdn_demo_host" in skip_reasons
+        assert len(coverage["inherent_scope_exclusions"]) >= 3
 
-    # 6. Fetch print-ready EN HTML report & verify headers, structure, and zero prohibited verdicts
-    html_resp = await api_client.get(f"/api/v1/scans/{scan_id}/report.html", headers=alpha_headers)
-    assert html_resp.status_code == 200, html_resp.text
-    assert "text/html" in html_resp.headers.get("content-type", "")
-    assert html_resp.headers.get("x-frame-options") == "DENY"
-    assert html_resp.headers.get("x-content-type-options") == "nosniff"
-    assert "default-src 'none'" in html_resp.headers.get("content-security-policy", "")
+        # 5. Strictly partitioned Regulatory Reference Index
+        reg_idx = report["regulatory_index"]
+        assert any("Cyber Security Act 2024" in f["framework_name"] for f in reg_idx["existing_law"])
+        assert any("PDPA" in f["framework_name"] for f in reg_idx["existing_law"])
+        assert any("MCCG 2021" in f["framework_name"] for f in reg_idx["published_policy"])
+        assert any("AI Nation 2030" in f["framework_name"] for f in reg_idx["published_policy"])
+        assert any(
+            "Proposed Malaysia AI Governance Bill (2027)" in f["framework_name"]
+            and f["effective_date"] is None
+            for f in reg_idx["proposed_legislation"]
+        )
 
-    html_text = html_resp.text
-    assert "@media print" in html_text
-    assert "No (Zero-LLM)" in html_text
-    assert "Tier 1 — Technical Evidence (Observed)" in html_text
-    assert "Tier 2 — Security Interpretation" in html_text
-    assert "Tier 3 — Governance Implication" in html_text
-    assert "Tier 4 — Compliance Conclusion" in html_text
-    assert "Hybrid AI Asset Governance Register" in html_text
-    assert "Coverage &amp; Not-Assessed" in html_text
-    assert "Malaysian Regulatory Reference Index" in html_text
-    assert "Existing Binding Law" in html_text
-    assert "Published Policy &amp; Corporate Governance" in html_text
-    assert "Proposed Legislation (Principle-Level Mapping Only" in html_text
-    assert "juice-shop-surface-version" in html_text
+        # 6. Fetch print-ready EN HTML report & verify headers, structure, and zero prohibited verdicts
+        html_resp = await api_client.get(f"/api/v1/scans/{scan_id}/report.html", headers=alpha_headers)
+        assert html_resp.status_code == 200, html_resp.text
+        assert "text/html" in html_resp.headers.get("content-type", "")
+        assert html_resp.headers.get("x-frame-options") == "DENY"
+        assert html_resp.headers.get("x-content-type-options") == "nosniff"
+        assert "default-src 'none'" in html_resp.headers.get("content-security-policy", "")
 
-    # Zero prohibited conclusive legal verdict phrases in EITHER JSON or HTML output
-    json_serialized = json.dumps(report, ensure_ascii=False)
-    assert find_prohibited_legal_phrases(json_serialized) == []
-    assert find_prohibited_legal_phrases(html_text) == []
+        html_text = html_resp.text
+        assert "@media print" in html_text
+        assert "No (Zero-LLM)" in html_text
+        assert "Tier 1 — Technical Evidence (Observed)" in html_text
+        assert "Tier 2 — Security Interpretation" in html_text
+        assert "Tier 3 — Governance Implication" in html_text
+        assert "Tier 4 — Compliance Conclusion" in html_text
+        assert "Hybrid AI Asset Governance Register" in html_text
+        assert "Coverage &amp; Not-Assessed" in html_text
+        assert "Malaysian Regulatory Reference Index" in html_text
+        assert "Existing Binding Law" in html_text
+        assert "Published Policy &amp; Corporate Governance" in html_text
+        assert "Proposed Legislation (Principle-Level Mapping Only" in html_text
+        assert "juice-shop-surface-version" in html_text
+        assert "ai-ollama-unauth-api" in html_text
+
+        # Zero prohibited conclusive legal verdict phrases in EITHER JSON or HTML output
+        json_serialized = json.dumps(report, ensure_ascii=False)
+        assert find_prohibited_legal_phrases(json_serialized) == []
+        assert find_prohibited_legal_phrases(html_text) == []
+    finally:
+        async with session_scope() as session:
+            await set_tenant_context(session, TENANT_ALPHA_ID)
+            if scan_id:
+                s_obj = (
+                    await session.execute(select(Scan).where(Scan.id == uuid.UUID(scan_id)))
+                ).scalar_one_or_none()
+                if s_obj is not None:
+                    await session.delete(s_obj)
+            for sc_id in created_scope_ids:
+                sc_obj = (
+                    await session.execute(
+                        select(ScopeAuthorization).where(ScopeAuthorization.id == uuid.UUID(sc_id))
+                    )
+                ).scalar_one_or_none()
+                if sc_obj is not None:
+                    await session.delete(sc_obj)
+            await session.flush()

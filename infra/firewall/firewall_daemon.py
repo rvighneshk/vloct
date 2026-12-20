@@ -35,8 +35,10 @@ DEMO_MODE = os.environ.get("DEMO_MODE", "false").lower() == "true"
 VANTAGE_POINT = os.environ.get("VANTAGE_POINT", "demo").lower()
 FIREWALL_HMAC_SECRET = os.environ.get("FIREWALL_HMAC_SECRET", "")
 IPT_BIN = os.environ.get("IPT", "iptables-nft")
-DEMO_TARGET_HOST = "demo-target"
-DEMO_TARGET_IP = "172.28.3.10"
+DEMO_TARGET_MAP = {
+    "demo-target": "172.28.3.10",
+    "demo-shadow-ai": "172.28.3.11",
+}
 UPSTREAM_DNS = ("127.0.0.11", 53)
 READY_FILE = "/tmp/firewall_ready"
 
@@ -194,17 +196,21 @@ class FirewallState:
             raise ValueError("No valid hostnames requested")
 
         if DEMO_MODE:
+            pinned_demo: dict[str, str] = {}
             for host in normalized_hosts:
-                if host != DEMO_TARGET_HOST:
+                if host not in DEMO_TARGET_MAP:
                     raise PermissionError(f"Host '{host}' forbidden in DEMO_MODE")
+                pinned_demo[host] = DEMO_TARGET_MAP[host]
             with self._lock:
                 self._flush_chain_locked()
                 self.active_job_id = job_id
                 self.exp = exp
-                self.authorized_domains = [{"domain": DEMO_TARGET_HOST, "include_subdomains": False}]
-                self.pinned_hosts = {DEMO_TARGET_HOST: DEMO_TARGET_IP}
-                self.allowed_ips = {DEMO_TARGET_IP}
-            return {DEMO_TARGET_HOST: DEMO_TARGET_IP}
+                self.authorized_domains = [
+                    {"domain": h, "include_subdomains": False} for h in pinned_demo
+                ]
+                self.pinned_hosts = dict(pinned_demo)
+                self.allowed_ips = set(pinned_demo.values())
+            return dict(pinned_demo)
 
         if VANTAGE_POINT != "connected":
             raise PermissionError(f"Egress activation disabled under vantage_point={VANTAGE_POINT}")
@@ -251,8 +257,8 @@ class FirewallState:
     def lookup_pinned(self, qname: str) -> str | None:
         norm = _normalize_host(qname)
         with self._lock:
-            if DEMO_MODE and norm == DEMO_TARGET_HOST:
-                return DEMO_TARGET_IP
+            if DEMO_MODE and norm in DEMO_TARGET_MAP:
+                return DEMO_TARGET_MAP[norm]
             if self.active_job_id is not None and time.time() <= self.exp:
                 return self.pinned_hosts.get(norm)
             return None

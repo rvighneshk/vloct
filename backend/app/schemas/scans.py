@@ -86,7 +86,14 @@ class FindingResponse(BaseModel):
 
 
 class FindingDetailResponse(FindingResponse):
+    scan_id: uuid.UUID | None = None
+    scan_triage_status: str | None = None
     llm_explanation_json: dict[str, Any] | None = None
+    redacted_evidence_snippet: dict[str, Any] | None = None
+    regulatory_mappings: list[dict[str, Any]] = Field(default_factory=list)
+    deterministic_explanation: str | None = None
+    deterministic_remediation: str | None = None
+    governance_implication: str | None = None
     observations: list[ObservationSummary] = Field(default_factory=list)
 
 

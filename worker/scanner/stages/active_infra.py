@@ -9,7 +9,7 @@ from scanner.runner import detect_tool_version, run_jsonl_command
 
 # Safe curated web + Shadow AI ports (Ollama 11434, vLLM/LangServe 8000, Gradio 7860, Qdrant 6333)
 CONNECTED_CURATED_PORTS = "80,443,8080,8443,3000,5000,6333,7860,8000,11434,22"
-DEMO_CURATED_PORTS = "3000"
+DEMO_CURATED_PORTS = "3000,11434"
 TLS_CANDIDATE_PORTS = {443, 8443}
 DEPRECATED_TLS_VERSIONS = {"ssl30", "tls10", "tls11", "sslv3", "tlsv1.0", "tlsv1.1"}
 
@@ -180,8 +180,9 @@ async def run_tlsx_stage(
             continue
         discovered = open_ports_by_host.get(host, [])
         if settings.DEMO_MODE:
-            # Probe discovered demo port (3000) so tlsx executes cleanly and records plaintext HTTP skip
-            ports_to_probe = discovered or [3000]
+            # Probe discovered demo port so tlsx executes cleanly and records plaintext HTTP skip
+            default_demo_ports = [11434] if host == "demo-shadow-ai" else [3000]
+            ports_to_probe = discovered or default_demo_ports
         else:
             ports_to_probe = [p for p in discovered if p in TLS_CANDIDATE_PORTS]
             if not ports_to_probe and 443 in discovered:

@@ -69,6 +69,29 @@ from app.services.triage_validator import (
 router = APIRouter(prefix="/internal/v1/triage", tags=["internal-triage"])
 
 
+def _normalize_model_name(provider_mode: str, model_name: str) -> str:
+    prefix = f"{provider_mode.strip().lower()}:"
+    cleaned = model_name.strip()
+    if cleaned.lower().startswith(prefix):
+        cleaned = cleaned.split(":", 1)[1].strip()
+    return cleaned or model_name.strip() or "unknown"
+
+
+async def _load_already_accepted_finding_ids(
+    session: AsyncSession,
+    *,
+    scan_id: uuid.UUID,
+) -> set[uuid.UUID]:
+    res = await session.execute(
+        select(TriageAuditLog.finding_id).where(
+            TriageAuditLog.scan_id == scan_id,
+            TriageAuditLog.validation_outcome == "accepted",
+            TriageAuditLog.finding_id.is_not(None),
+        )
+    )
+    return {fid for fid in res.scalars().all() if fid is not None}
+
+
 async def _load_scan_finding_rows(
     session: AsyncSession,
     *,
@@ -125,6 +148,13 @@ async def claim_triage_job(
         scan.triage_status = "running"
 
         prompt_nonce = secrets.token_hex(12)
+        force = bool((job.payload_json or {}).get("force", False))
+        already_accepted_ids = (
+            set()
+            if force
+            else await _load_already_accepted_finding_ids(session, scan_id=scan.id)
+        )
+
         cat_res = await session.execute(select(CheckCatalog))
         catalog_map = {c.check_id: c for c in cat_res.scalars().all()}
 
@@ -133,6 +163,8 @@ async def claim_triage_job(
         redaction_counts_by_finding: dict[str, dict[str, int]] = {}
 
         for obs, finding, asset in obs_rows:
+            if not force and finding.id in already_accepted_ids:
+                continue
             aad = build_evidence_aad(
                 tenant_id=scan.tenant_id,
                 scan_id=scan.id,
@@ -264,6 +296,13 @@ async def submit_triage_results(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
 
         prompt_nonce = str((job.payload_json or {}).get("prompt_nonce") or "")
+        force = bool((job.payload_json or {}).get("force", False))
+        already_accepted_ids = (
+            set()
+            if force
+            else await _load_already_accepted_finding_ids(session, scan_id=scan.id)
+        )
+        clean_model_name = _normalize_model_name(payload.provider_mode, payload.model_name)
         redaction_counts_by_finding: dict[str, dict[str, int]] = dict(
             (job.payload_json or {}).get("redaction_counts_by_finding") or {}
         )
@@ -317,7 +356,7 @@ async def submit_triage_results(
                 deterministic_governance=det_gov,
             )
 
-        processed_finding_ids: set[uuid.UUID] = set()
+        processed_finding_ids: set[uuid.UUID] = set(already_accepted_ids)
 
         for raw_proposal in payload.proposals:
             decision = validate_proposed_triage_item(
@@ -331,11 +370,31 @@ async def submit_triage_results(
                 prompt_nonce=prompt_nonce,
             )
 
+            # Idempotency guard: never append duplicate audit rows for already-accepted (scan_id, finding_id)
+            if (
+                not force
+                and decision.finding_id is not None
+                and decision.finding_id in already_accepted_ids
+            ):
+                continue
+
             f_redaction = (
                 redaction_counts_by_finding.get(str(decision.finding_id), {})
                 if decision.finding_id is not None
                 else {}
             )
+
+            stored_explanation: dict[str, Any] | None = None
+            if decision.accepted and decision.finding_id is not None:
+                stored_explanation = build_stored_llm_explanation(
+                    decision,
+                    scan_id=scan.id,
+                    provider_mode=payload.provider_mode,
+                    model_name=clean_model_name,
+                    prompt_nonce=prompt_nonce,
+                    redaction_counts=f_redaction,
+                    validated_at=now,
+                )
 
             session.add(
                 TriageAuditLog(
@@ -345,11 +404,12 @@ async def submit_triage_results(
                     finding_id=decision.finding_id,
                     claimed_finding_id_raw=decision.claimed_finding_id_raw,
                     provider_mode=payload.provider_mode,
-                    model_name=payload.model_name,
+                    model_name=clean_model_name,
                     prompt_nonce=prompt_nonce or "none",
                     redaction_counts_json=f_redaction,
                     validation_outcome=decision.validation_outcome,
                     rejection_reasons_json=decision.rejection_reasons,
+                    explanation_json=stored_explanation,
                     created_at=now,
                 )
             )
@@ -357,15 +417,7 @@ async def submit_triage_results(
             if decision.accepted and decision.finding_id is not None:
                 processed_finding_ids.add(decision.finding_id)
                 finding_obj = finding_model_by_id[decision.finding_id]
-                finding_obj.llm_explanation_json = build_stored_llm_explanation(
-                    decision,
-                    scan_id=scan.id,
-                    provider_mode=payload.provider_mode,
-                    model_name=payload.model_name,
-                    prompt_nonce=prompt_nonce,
-                    redaction_counts=f_redaction,
-                    validated_at=now,
-                )
+                finding_obj.llm_explanation_json = stored_explanation
                 accepted_count += 1
             elif decision.finding_id is not None:
                 processed_finding_ids.add(decision.finding_id)
@@ -404,16 +456,21 @@ async def submit_triage_results(
                         finding_id=fid,
                         claimed_finding_id_raw=str(fid),
                         provider_mode=payload.provider_mode,
-                        model_name=payload.model_name,
+                        model_name=clean_model_name,
                         prompt_nonce=prompt_nonce or "none",
                         redaction_counts_json=redaction_counts_by_finding.get(str(fid), {}),
                         validation_outcome="fallback_deterministic",
                         rejection_reasons_json=["Finding omitted by LLM provider; retained deterministic explanation"],
+                        explanation_json=None,
                         created_at=now,
                     )
                 )
 
-        scan.triage_status = "completed" if accepted_count > 0 else "fallback_deterministic"
+        scan.triage_status = (
+            "completed"
+            if (accepted_count > 0 or len(already_accepted_ids) > 0)
+            else "fallback_deterministic"
+        )
         await complete_job(session, job=job)
         await session.flush()
 

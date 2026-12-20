@@ -129,110 +129,132 @@ async def test_end_to_end_demo_target_scan_rls_and_crypto(api_client: httpx.Asyn
     beta_headers = {"Authorization": f"Bearer {beta_token}"}
 
     # 1. Create verified demo-target scope for Tenant Alpha
-    scope_resp = await api_client.post(
-        "/api/v1/scopes",
-        headers=alpha_headers,
-        json={
-            "asset_or_domain": "demo-target",
-            "include_subdomains": False,
-            "proof_method": "demo_mode",
-            "ttl_hours": 24,
-        },
-    )
-    assert scope_resp.status_code == 201, scope_resp.text
-    scope_data = scope_resp.json()
-    assert scope_data["verification_status"] == "verified"
+    scope_id: str | None = None
+    scan_id: str | None = None
+    try:
+        scope_resp = await api_client.post(
+            "/api/v1/scopes",
+            headers=alpha_headers,
+            json={
+                "asset_or_domain": "demo-target",
+                "include_subdomains": False,
+                "proof_method": "demo_mode",
+                "ttl_hours": 24,
+            },
+        )
+        assert scope_resp.status_code == 201, scope_resp.text
+        scope_data = scope_resp.json()
+        scope_id = scope_data["id"]
+        assert scope_data["verification_status"] == "verified"
 
-    # 2. Enqueue scan against demo-target
-    scan_resp = await api_client.post(
-        "/api/v1/scans",
-        headers=alpha_headers,
-        json={"targets": ["demo-target"]},
-    )
-    assert scan_resp.status_code == 201, scan_resp.text
-    scan_id = scan_resp.json()["id"]
+        # 2. Enqueue scan against demo-target
+        scan_resp = await api_client.post(
+            "/api/v1/scans",
+            headers=alpha_headers,
+            json={"targets": ["demo-target"]},
+        )
+        assert scan_resp.status_code == 201, scan_resp.text
+        scan_id = scan_resp.json()["id"]
 
-    # 3. Poll until scanner-worker completes sequential httpx + nuclei scan (max 150s)
-    final_scan = None
-    for _ in range(75):
-        poll = await api_client.get(f"/api/v1/scans/{scan_id}", headers=alpha_headers)
-        assert poll.status_code == 200
-        body = poll.json()
-        if body["status"] in ("completed", "partial", "failed"):
-            final_scan = body
-            break
-        await asyncio.sleep(2.0)
+        # 3. Poll until scanner-worker completes sequential httpx + nuclei scan (max 150s)
+        final_scan = None
+        for _ in range(75):
+            poll = await api_client.get(f"/api/v1/scans/{scan_id}", headers=alpha_headers)
+            assert poll.status_code == 200
+            body = poll.json()
+            if body["status"] in ("completed", "partial", "failed"):
+                final_scan = body
+                break
+            await asyncio.sleep(2.0)
 
-    assert final_scan is not None, "Scan did not finish within timeout"
-    assert final_scan["status"] in ("completed", "partial"), f"Scan failed: {final_scan}"
+        assert final_scan is not None, "Scan did not finish within timeout"
+        assert final_scan["status"] in ("completed", "partial"), f"Scan failed: {final_scan}"
 
-    # 4. Verify ToolRun coverage for BOTH httpx and nuclei
-    tool_names = {tr["tool_name"] for tr in final_scan["tool_runs"]}
-    assert "httpx" in tool_names
-    assert "nuclei" in tool_names
-    for tr in final_scan["tool_runs"]:
-        assert tr["tool_version"] != "unknown"
-        assert len(tr["targets_attempted"]) + len(tr["targets_skipped_json"]) >= 1
-        if tr["tool_name"] in ("httpx", "nuclei"):
-            assert len(tr["targets_attempted"]) >= 1
+        # 4. Verify ToolRun coverage for BOTH httpx and nuclei
+        tool_names = {tr["tool_name"] for tr in final_scan["tool_runs"]}
+        assert "httpx" in tool_names
+        assert "nuclei" in tool_names
+        for tr in final_scan["tool_runs"]:
+            assert tr["tool_version"] != "unknown"
+            assert len(tr["targets_attempted"]) + len(tr["targets_skipped_json"]) >= 1
+            if tr["tool_name"] in ("httpx", "nuclei"):
+                assert len(tr["targets_attempted"]) >= 1
 
-    # 5. Verify basic JSON summary output
-    summary_resp = await api_client.get(f"/api/v1/scans/{scan_id}/summary", headers=alpha_headers)
-    assert summary_resp.status_code == 200, summary_resp.text
-    summary = summary_resp.json()
-    assert summary["vantage_point"] == "demo"
-    assert summary["total_assets"] >= 1
-    assert summary["total_findings"] >= 1
-    assert any(a["hostname"] == "demo-target" and a["port"] == 3000 for a in summary["assets"])
-    assert any(f["check_id"] == "juice-shop-surface-version" for f in summary["findings"])
+        # 5. Verify basic JSON summary output
+        summary_resp = await api_client.get(f"/api/v1/scans/{scan_id}/summary", headers=alpha_headers)
+        assert summary_resp.status_code == 200, summary_resp.text
+        summary = summary_resp.json()
+        assert summary["vantage_point"] == "demo"
+        assert summary["total_assets"] >= 1
+        assert summary["total_findings"] >= 1
+        assert any(a["hostname"] == "demo-target" and a["port"] == 3000 for a in summary["assets"])
+        assert any(f["check_id"] == "juice-shop-surface-version" for f in summary["findings"])
 
-    # 6. Verify RLS cross-tenant isolation (Tenant Beta sees ZERO of Tenant Alpha's data)
-    beta_scan_resp = await api_client.get(f"/api/v1/scans/{scan_id}", headers=beta_headers)
-    assert beta_scan_resp.status_code == 404
-    beta_findings_resp = await api_client.get("/api/v1/findings", headers=beta_headers)
-    assert beta_findings_resp.status_code == 200
-    assert beta_findings_resp.json() == []
+        # 6. Verify RLS cross-tenant isolation (Tenant Beta sees ZERO of Tenant Alpha's data)
+        beta_scan_resp = await api_client.get(f"/api/v1/scans/{scan_id}", headers=beta_headers)
+        assert beta_scan_resp.status_code == 404
+        beta_findings_resp = await api_client.get("/api/v1/findings", headers=beta_headers)
+        assert beta_findings_resp.status_code == 200
+        assert beta_findings_resp.json() == []
 
-    # Direct PostgreSQL RLS check via strata_app
-    async with session_scope() as session:
-        # Without app.current_tenant_id set, RLS returns 0 rows
-        no_ctx_rows = (await session.execute(select(Finding))).scalars().all()
-        assert len(no_ctx_rows) == 0
+        # Direct PostgreSQL RLS check via strata_app
+        async with session_scope() as session:
+            # Without app.current_tenant_id set, RLS returns 0 rows
+            no_ctx_rows = (await session.execute(select(Finding))).scalars().all()
+            assert len(no_ctx_rows) == 0
 
-        # Under Tenant Beta context, RLS returns 0 rows of Tenant Alpha's findings
-        await set_tenant_context(session, TENANT_BETA_ID)
-        beta_rows = (await session.execute(select(Finding))).scalars().all()
-        assert len(beta_rows) == 0
+            # Under Tenant Beta context, RLS returns 0 rows of Tenant Alpha's findings
+            await set_tenant_context(session, TENANT_BETA_ID)
+            beta_rows = (await session.execute(select(Finding))).scalars().all()
+            assert len(beta_rows) == 0
 
-        # Under Tenant Alpha context, verify split Finding / FindingObservation + AES-256-GCM AAD + SHA-256
-        await set_tenant_context(session, TENANT_ALPHA_ID)
-        obs_rows = (
-            await session.execute(
-                select(FindingObservation).where(FindingObservation.scan_id == uuid.UUID(scan_id))
-            )
-        ).scalars().all()
-        assert len(obs_rows) >= 1
+            # Under Tenant Alpha context, verify split Finding / FindingObservation + AES-256-GCM AAD + SHA-256
+            await set_tenant_context(session, TENANT_ALPHA_ID)
+            obs_rows = (
+                await session.execute(
+                    select(FindingObservation).where(FindingObservation.scan_id == uuid.UUID(scan_id))
+                )
+            ).scalars().all()
+            assert len(obs_rows) >= 1
 
-        for obs in obs_rows:
-            blob = bytes(obs.encrypted_evidence_blob)
-            assert blob.startswith(b"v1:"), "Encrypted blob must start with v1: key version prefix"
-            aad = build_evidence_aad(
-                tenant_id=obs.tenant_id,
-                scan_id=obs.scan_id,
-                finding_id=obs.finding_id,
-            )
-            decrypted = decrypt_evidence(blob, aad=aad)
-            recomputed_hash = hashlib.sha256(canonical_evidence_bytes(decrypted)).hexdigest()
-            assert recomputed_hash == obs.evidence_sha256_hash
+            for obs in obs_rows:
+                blob = bytes(obs.encrypted_evidence_blob)
+                assert blob.startswith(b"v1:"), "Encrypted blob must start with v1: key version prefix"
+                aad = build_evidence_aad(
+                    tenant_id=obs.tenant_id,
+                    scan_id=obs.scan_id,
+                    finding_id=obs.finding_id,
+                )
+                decrypted = decrypt_evidence(blob, aad=aad)
+                recomputed_hash = hashlib.sha256(canonical_evidence_bytes(decrypted)).hexdigest()
+                assert recomputed_hash == obs.evidence_sha256_hash
 
-            # Wrong AAD (cross-tenant tampering) must fail GCM authentication
-            wrong_aad = build_evidence_aad(
-                tenant_id=TENANT_BETA_ID,
-                scan_id=obs.scan_id,
-                finding_id=obs.finding_id,
-            )
-            with pytest.raises(InvalidTag):
-                decrypt_evidence(blob, aad=wrong_aad)
+                # Wrong AAD (cross-tenant tampering) must fail GCM authentication
+                wrong_aad = build_evidence_aad(
+                    tenant_id=TENANT_BETA_ID,
+                    scan_id=obs.scan_id,
+                    finding_id=obs.finding_id,
+                )
+                with pytest.raises(InvalidTag):
+                    decrypt_evidence(blob, aad=wrong_aad)
+    finally:
+        async with session_scope() as session:
+            await set_tenant_context(session, TENANT_ALPHA_ID)
+            if scan_id:
+                s_obj = (
+                    await session.execute(select(Scan).where(Scan.id == uuid.UUID(scan_id)))
+                ).scalar_one_or_none()
+                if s_obj is not None:
+                    await session.delete(s_obj)
+            if scope_id:
+                sc_obj = (
+                    await session.execute(
+                        select(ScopeAuthorization).where(ScopeAuthorization.id == uuid.UUID(scope_id))
+                    )
+                ).scalar_one_or_none()
+                if sc_obj is not None:
+                    await session.delete(sc_obj)
+            await session.flush()
 
 
 @pytest.mark.asyncio
@@ -329,6 +351,15 @@ async def test_stale_lease_reaper_requeues_and_dead_letters() -> None:
         ).scalar_one()
         assert failed_scan.status == "failed"
 
-        # Clean up synthetic test records (leave queue clean so live worker ignores requeue_job_id)
-        requeued.status = "cancelled"
+        # Clean up synthetic test records completely so dev DB has zero leftover test artifacts
+        await session.delete(requeued)
+        await session.delete(dlq)
+        await session.delete(failed_scan)
+        scope_obj = (
+            await session.execute(
+                select(ScopeAuthorization).where(ScopeAuthorization.id == temp_scope_id)
+            )
+        ).scalar_one_or_none()
+        if scope_obj is not None:
+            await session.delete(scope_obj)
         await session.flush()
