@@ -45,8 +45,8 @@ jobs:
             echo "ERROR: External font/CDN URL detected in static demo dist/"
             exit 1
           fi
-          test -f dist/demo-report.html
-          test -f dist/demo-report.json
+          test -f dist/vloct-demo-report.html
+          test -f dist/vloct-demo-report.json
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

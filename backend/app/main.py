@@ -85,7 +85,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="Project Strata — Sovereign Cybersecurity & AI Governance Platform",
+    title="VLOCT — Sovereign Cybersecurity & AI Governance Platform",
     version="1.0.0-m4",
     lifespan=lifespan,
 )

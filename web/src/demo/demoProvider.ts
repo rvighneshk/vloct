@@ -207,7 +207,7 @@ export async function demoFetchScanReportJson(scanId: string): Promise<ScanRepor
 }
 
 export async function demoFetchScanReportHtml(scanId: string): Promise<string> {
-  const path = state.reportHtmlPathByScanId[scanId] || "./demo-report.html";
+  const path = state.reportHtmlPathByScanId[scanId] || "./vloct-demo-report.html";
   const resp = await fetch(path);
   if (!resp.ok) {
     throw new Error(`Failed to load static demo HTML report (${resp.status})`);

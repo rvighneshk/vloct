@@ -153,7 +153,7 @@
               "provision_code": "PDPA-S9-SECURITY-PRINCIPLE",
               "legal_status": "existing_law",
               "effective_date": "2025-06-01",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Requires organizational review of practical security measures if personal data is processed by this inference service; exposure alone does not establish a personal data breach."
             },
@@ -162,7 +162,7 @@
               "provision_code": "ACT854-RISK-ASSESSMENT-ACCESS",
               "legal_status": "existing_law",
               "effective_date": "2024-08-26",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Supports NCII and enterprise risk assessment review of unauthenticated network-exposed compute interfaces."
             }
@@ -173,7 +173,7 @@
               "provision_code": "AI-NATION-2030-E14-INVENTORY",
               "legal_status": "published_policy",
               "effective_date": "2026-01-01",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Enabler E14 promotes corporate oversight and visibility of deployed AI systems."
             },
@@ -182,7 +182,7 @@
               "provision_code": "AIGE-2024-ROBUSTNESS-SECURITY",
               "legal_status": "published_policy",
               "effective_date": "2024-09-20",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Aligns with AIGE 2024 Robustness, Security, and Accountability principles for deployed AI models."
             },
@@ -191,7 +191,7 @@
               "provision_code": "MCCG-2021-B-10.1-10.2",
               "legal_status": "published_policy",
               "effective_date": "2021-04-28",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Principle B, Practices 10.1 & 10.2 cover effective risk management and internal control visibility over technology assets."
             }
@@ -202,7 +202,7 @@
               "provision_code": "AI-BILL-2027-PRIN-INVENTORY-ACCESS",
               "legal_status": "proposed_legislation",
               "effective_date": null,
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Principle-level readiness mapping for AI system inventory and access governance (proposed legislation only)."
             }
@@ -279,7 +279,7 @@
               "provision_code": "ACT854-BASELINE-HARDENING",
               "legal_status": "existing_law",
               "effective_date": "2024-08-26",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Baseline web configuration evidence for internal cybersecurity risk management."
             }
@@ -290,7 +290,7 @@
               "provision_code": "MCCG-2021-B-10.1-10.2",
               "legal_status": "published_policy",
               "effective_date": "2021-04-28",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Principle B, Practices 10.1 & 10.2 address internal control baselines across operational systems."
             }
@@ -368,7 +368,7 @@
               "provision_code": "ACT854-BASELINE-HARDENING",
               "legal_status": "existing_law",
               "effective_date": "2024-08-26",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Baseline web configuration evidence for internal cybersecurity risk management."
             }
@@ -379,7 +379,7 @@
               "provision_code": "MCCG-2021-B-10.1-10.2",
               "legal_status": "published_policy",
               "effective_date": "2021-04-28",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Principle B, Practices 10.1 & 10.2 address internal control baselines across operational systems."
             }
@@ -459,7 +459,7 @@
               "provision_code": "ACT854-SURFACE-HYGIENE",
               "legal_status": "existing_law",
               "effective_date": "2024-08-26",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Provides baseline asset and attack-surface hygiene evidence during internal or authorized risk assessments."
             }
@@ -470,7 +470,7 @@
               "provision_code": "MCCG-2021-B-10.1",
               "legal_status": "published_policy",
               "effective_date": "2021-04-28",
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Principle B, Practice 10.1 supports ongoing technology risk monitoring and baseline configuration governance."
             }
@@ -481,7 +481,7 @@
               "provision_code": "AI-BILL-2027-PRIN-SECURITY-HYGIENE",
               "legal_status": "proposed_legislation",
               "effective_date": null,
-              "reviewer": "Project Strata Regulatory Review",
+              "reviewer": "VLOCT Regulatory Review",
               "mapping_version": "v1.0.0",
               "rationale": "Principle-level readiness mapping for general technical security hygiene on host systems."
             }

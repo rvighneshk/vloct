@@ -250,7 +250,7 @@ async def test_unprivileged_web_dashboard_and_api_proxy() -> None:
         root_resp = await web_client.get("/")
         assert root_resp.status_code == 200, root_resp.text
         assert "text/html" in root_resp.headers.get("content-type", "")
-        assert "Project Strata" in root_resp.text
+        assert "VLOCT" in root_resp.text
         assert root_resp.headers.get("x-frame-options") == "DENY"
         assert root_resp.headers.get("x-content-type-options") == "nosniff"
         assert root_resp.headers.get("referrer-policy") == "no-referrer"

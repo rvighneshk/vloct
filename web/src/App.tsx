@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AuthUser,
   IS_STATIC_DEMO,
@@ -21,14 +21,39 @@ import {
   formatVantagePoint,
 } from "./utils/formatters";
 
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+
 type ActiveTab = "scopes" | "findings" | "ai-register" | "reports";
 
+function isStaticDemoDashboardHash(hash: string): boolean {
+  const normalized = (hash || "").trim().toLowerCase();
+  return (
+    normalized === "#/demo" ||
+    normalized.startsWith("#/demo/") ||
+    normalized.startsWith("#/demo?")
+  );
+}
+
 export const App: React.FC = () => {
+  const [showDemoDashboard, setShowDemoDashboard] = useState<boolean>(() =>
+    IS_STATIC_DEMO ? isStaticDemoDashboardHash(window.location.hash) : true
+  );
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTab>("scopes");
   const [scans, setScans] = useState<ScanItem[]>([]);
   const [selectedScanId, setSelectedScanId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!IS_STATIC_DEMO) return;
+    const onHashChange = () => {
+      const nextIsDemo = isStaticDemoDashboardHash(window.location.hash);
+      setShowDemoDashboard(nextIsDemo);
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   const refreshGlobalScans = useCallback(async () => {
     try {
@@ -81,10 +106,24 @@ export const App: React.FC = () => {
     [scans, selectedScanId]
   );
 
+  if (IS_STATIC_DEMO && !showDemoDashboard) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-[#475569] text-sm">
+            Loading VLOCT...
+          </div>
+        }
+      >
+        <LandingPage />
+      </Suspense>
+    );
+  }
+
   if (checkingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-[#475569] text-sm">
-        Loading Project Strata...
+        Loading VLOCT...
       </div>
     );
   }
@@ -117,13 +156,33 @@ export const App: React.FC = () => {
         {/* Brand Header */}
         <div className="px-4 py-4 border-b border-[#E2E8F0]">
           <div className="flex items-center gap-2">
-            <span className="font-display inline-flex items-center rounded bg-[#1E3A8A] px-2 py-0.5 text-xs font-bold tracking-wider text-white">
-              STRATA
+            <span className="font-display inline-flex items-center gap-1 rounded bg-[#1E3A8A] px-2 py-0.5 text-xs font-bold tracking-tight text-white">
+              <svg
+                className="h-3 w-3 text-blue-200"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2.25 3.25L8 13L13.75 3.25"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="square"
+                />
+                <path
+                  d="M5.25 3.25L8 7.9L10.75 3.25"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="square"
+                  opacity="0.6"
+                />
+              </svg>
+              VLOCT
             </span>
             <span className="text-[11px] font-medium text-[#64748B]">v1.0 MY</span>
           </div>
           <div className="mt-1.5 font-display text-xs font-semibold leading-snug text-[#0F172A]">
-            Sovereign Cybersecurity &amp; AI Governance
+            Sovereign Cyber &amp; AI Governance
           </div>
         </div>
 
@@ -205,11 +264,20 @@ export const App: React.FC = () => {
         {/* Subtle Static Demo Mode Banner */}
         {IS_STATIC_DEMO && (
           <div className="bg-[#EFF6FF] border-b border-[#BFDBFE] px-6 py-1.5">
-            <div className="mx-auto max-w-[1280px] flex items-center justify-between gap-2 text-[11px] text-[#1E3A8A]">
-              <div className="inline-flex items-center gap-2 font-medium">
+            <div className="mx-auto max-w-[1280px] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#1E3A8A]">
+              <div className="inline-flex flex-wrap items-center gap-2 font-medium">
+                <a
+                  href="#/"
+                  className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A] hover:text-[#1E40AF] underline underline-offset-2"
+                >
+                  &larr; Back to Overview
+                </a>
+                <span className="text-[#93C5FD]" aria-hidden="true">
+                  |
+                </span>
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#1E3A8A] shrink-0" />
                 <span>
-                  Interactive Preview Mode &mdash; Real Scan Snapshot (Self-Hosted Docker Required
+                  VLOCT Interactive Preview &mdash; Real Scan Snapshot (Self-Hosted Docker Required
                   for Live Scans)
                 </span>
               </div>

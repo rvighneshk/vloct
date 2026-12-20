@@ -57,7 +57,7 @@ export const ReportsExportPage: React.FC<ReportsExportPageProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `strata-report-${report.provenance.scan_id}.json`;
+    link.download = `vloct-report-${report.provenance.scan_id}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -75,7 +75,7 @@ export const ReportsExportPage: React.FC<ReportsExportPageProps> = ({
       } else {
         const link = document.createElement("a");
         link.href = url;
-        link.download = `strata-report-${selectedScanId}.html`;
+        link.download = `vloct-report-${selectedScanId}.html`;
         link.click();
       }
       window.setTimeout(() => URL.revokeObjectURL(url), 15000);

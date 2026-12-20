@@ -1,4 +1,4 @@
-# Project Overview: Sovereign Cybersecurity & AI Governance Platform (Malaysia)
+# VLOCT — Sovereign Cybersecurity & AI Governance Platform (Malaysia)
 
 ## 1. Elevator Pitch
 

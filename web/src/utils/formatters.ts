@@ -1,5 +1,5 @@
 export const STATIC_DEMO_TOOLTIP =
-  "Requires a self-hosted STRATA Docker deployment for live execution.";
+  "Requires a self-hosted VLOCT Docker deployment for live execution.";
 
 const SCAN_AND_TRIAGE_STATUS_LABELS: Record<string, string> = {
   completed: "Completed",

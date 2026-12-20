@@ -238,7 +238,7 @@ export interface ScanReportJson {
   };
 }
 
-const TOKEN_STORAGE_KEY = "strata_jwt_token";
+const TOKEN_STORAGE_KEY = "vloct_jwt_token";
 
 export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === "true";
 
@@ -247,7 +247,7 @@ async function loadDemoProvider() {
 }
 
 function demoDisabledError(): never {
-  throw new Error("Requires a self-hosted STRATA Docker deployment for live execution.");
+  throw new Error("Requires a self-hosted VLOCT Docker deployment for live execution.");
 }
 
 export function getStoredToken(): string | null {
