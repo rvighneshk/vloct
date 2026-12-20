@@ -1,0 +1,821 @@
+catalog_version: "malaysia_regulatory_v1.0.0"
+effective_as_of: "2026-12-20"
+default_reviewer: "Project Strata Regulatory Architecture Review (Malaysia)"
+description: >
+  Versioned Malaysian cybersecurity and AI governance check catalog.
+  Strictly partitions regulatory references into existing_law, published_policy,
+  and proposed_legislation (principle-level only). Technical findings are
+  evidence indicators only and never constitute legal verdicts or confirmed
+  personal data breaches.
+
+frameworks:
+  - framework_name: "Cyber Security Act 2024 (Act 854)"
+    legal_status: "existing_law"
+    effective_date: "2024-08-26"
+    notes: >
+      Enacted Malaysian statute governing National Critical Information Infrastructure
+      (NCII) risk assessments, incident readiness, and NACSA-regulated cybersecurity
+      services. Technical evidence supports internal or NACSA-approved audit review.
+  - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+    legal_status: "existing_law"
+    effective_date: "2025-06-01"
+    notes: >
+      Commenced in stages (2025-01-01, 2025-04-01, and 2025-06-01 for mandatory
+      data breach notification and DPO appointment duties). Exposed technical services
+      are security indicators only and are never equated to a personal data breach.
+  - framework_name: "Computer Crimes Act 1997 (Act 563)"
+    legal_status: "existing_law"
+    effective_date: "2000-06-01"
+    notes: >
+      Governs unauthorized access to computer material and requires documented
+      human-confirmed scope authorization prior to active security assessment.
+  - framework_name: "National AI Action Plan 2026-2030 (AI Nation 2030)"
+    legal_status: "published_policy"
+    effective_date: "2026-01-01"
+    notes: >
+      Published national policy framework; Enabler E14 emphasizes corporate AI
+      governance, inventory visibility, and accountability controls.
+  - framework_name: "National Guidelines on AI Governance and Ethics (AIGE 2024)"
+    legal_status: "published_policy"
+    effective_date: "2024-09-20"
+    notes: >
+      Published Malaysian guidelines outlining responsible AI principles including
+      Accountability, Robustness & Security, Privacy, and Transparency.
+  - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+    legal_status: "published_policy"
+    effective_date: "2021-04-28"
+    notes: >
+      Securities Commission Malaysia corporate governance code; Principle B,
+      Practices 10.1 and 10.2 address board-level risk management and internal control frameworks.
+  - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+    legal_status: "proposed_legislation"
+    effective_date: null
+    notes: >
+      Proposed legislation (planned tabling 2027). Mapped strictly at principle
+      level for forward-looking readiness only; not binding law until enacted.
+
+checks:
+  # ---------------------------------------------------------------------------
+  # Shadow AI Detectors (Custom Nuclei YAML Templates)
+  # ---------------------------------------------------------------------------
+  - check_id: "ai-ollama-unauth-api"
+    title: "Unauthenticated Ollama LLM Inference API Exposure"
+    default_severity: "high"
+    cwe_id: "CWE-306"
+    category: "shadow_ai"
+    is_shadow_ai_detector: true
+    ai_service_type: "inference"
+    deterministic_explanation: >
+      An unauthenticated Ollama model inference API endpoint (/api/tags) responded
+      with hosted model metadata over the network without requiring authentication
+      credentials. Exposed inference endpoints can permit unauthorized model queries,
+      compute abuse, or interaction with proprietary fine-tuned weights.
+    deterministic_remediation: >
+      Restrict Ollama binding to loopback (127.0.0.1:11434) or an authenticated
+      reverse proxy with mutual TLS / API token enforcement, enforce network
+      segmentation, and register the endpoint in the organizational AI Asset Governance Register.
+    governance_implication: >
+      Observed external AI inference service must be reconciled against the approved
+      AI Asset Governance Register, assigned a business and technical owner, and
+      reviewed for approved use-case and data-classification boundaries.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-SECURITY-PRINCIPLE"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Requires organizational review of practical security measures if personal data is processed by this inference service; exposure alone does not establish a personal data breach."
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-ASSESSMENT-ACCESS"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports NCII and enterprise risk assessment review of unauthenticated network-exposed compute interfaces."
+      - framework_name: "National AI Action Plan 2026-2030 (AI Nation 2030)"
+        provision_code: "AI-NATION-2030-E14-INVENTORY"
+        legal_status: "published_policy"
+        effective_date: "2026-01-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Enabler E14 promotes corporate oversight and visibility of deployed AI systems."
+      - framework_name: "National Guidelines on AI Governance and Ethics (AIGE 2024)"
+        provision_code: "AIGE-2024-ROBUSTNESS-SECURITY"
+        legal_status: "published_policy"
+        effective_date: "2024-09-20"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Aligns with AIGE 2024 Robustness, Security, and Accountability principles for deployed AI models."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 cover effective risk management and internal control visibility over technology assets."
+      - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+        provision_code: "AI-BILL-2027-PRIN-INVENTORY-ACCESS"
+        legal_status: "proposed_legislation"
+        effective_date: null
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle-level readiness mapping for AI system inventory and access governance (proposed legislation only)."
+
+  - check_id: "ai-vllm-openai-models"
+    title: "Unauthenticated vLLM OpenAI-Compatible Inference Endpoint Exposure"
+    default_severity: "high"
+    cwe_id: "CWE-306"
+    category: "shadow_ai"
+    is_shadow_ai_detector: true
+    ai_service_type: "inference"
+    deterministic_explanation: >
+      An unauthenticated vLLM OpenAI-compatible inference API (/v1/models) was
+      detected responding with model listings. Unauthenticated inference servers
+      increase the risk of unauthorized prompt execution, cost exhaustion, and
+      disclosure of internal model configurations.
+    deterministic_remediation: >
+      Enable mandatory bearer API key authentication (--api-key) behind TLS,
+      restrict network ingress to authorized internal consumers, and record the
+      deployment in the organizational AI Asset Governance Register.
+    governance_implication: >
+      Self-hosted LLM inference infrastructure requires formal owner attribution,
+      hosting-location confirmation, and security sign-off within the AI Asset Governance Register.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-SECURITY-PRINCIPLE"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Prompt/response data flows should be evaluated by the DPO if personal data is handled; technical exposure alone cannot establish a personal data breach."
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-ASSESSMENT-ACCESS"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Relevant to periodic cybersecurity risk assessment of exposed inference infrastructure."
+      - framework_name: "National AI Action Plan 2026-2030 (AI Nation 2030)"
+        provision_code: "AI-NATION-2030-E14-INVENTORY"
+        legal_status: "published_policy"
+        effective_date: "2026-01-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports Enabler E14 visibility and corporate governance of enterprise AI services."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 address internal control and risk oversight over critical operational systems."
+      - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+        provision_code: "AI-BILL-2027-PRIN-INVENTORY-ACCESS"
+        legal_status: "proposed_legislation"
+        effective_date: null
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle-level readiness mapping for AI service registration and access safeguards."
+
+  - check_id: "ai-gradio-config-exposure"
+    title: "Exposed Gradio AI Web Interface Configuration"
+    default_severity: "medium"
+    cwe_id: "CWE-200"
+    category: "shadow_ai"
+    is_shadow_ai_detector: true
+    ai_service_type: "ui"
+    deterministic_explanation: >
+      A Gradio AI web interface exposed its unauthenticated /config metadata
+      endpoint, revealing UI component definitions, version details, and backend
+      inference handlers. Publicly reachable prototype AI UIs frequently bypass
+      enterprise SSO and usage logging controls.
+    deterministic_remediation: >
+      Place the Gradio interface behind enterprise SSO/reverse-proxy authentication,
+      disable public share links, restrict ingress to internal subnets, and record
+      the tool in the AI Asset Governance Register.
+    governance_implication: >
+      Prototype or departmental AI web interfaces discovered externally require
+      owner verification and lifecycle governance review to prevent unmanaged shadow AI usage.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-SECURITY-PRINCIPLE"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Requires organizational review of whether end-user prompts submitted via this UI may include personal data."
+      - framework_name: "National AI Action Plan 2026-2030 (AI Nation 2030)"
+        provision_code: "AI-NATION-2030-E14-INVENTORY"
+        legal_status: "published_policy"
+        effective_date: "2026-01-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports Enabler E14 governance over departmental AI applications."
+      - framework_name: "National Guidelines on AI Governance and Ethics (AIGE 2024)"
+        provision_code: "AIGE-2024-ACCOUNTABILITY"
+        legal_status: "published_policy"
+        effective_date: "2024-09-20"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Accountability principle encourages clear ownership of deployed AI interfaces."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.1 supports board-level visibility into operational risk controls."
+      - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+        provision_code: "AI-BILL-2027-PRIN-TRANSPARENCY"
+        legal_status: "proposed_legislation"
+        effective_date: null
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle-level readiness mapping for AI deployment visibility and oversight."
+
+  - check_id: "ai-langserve-openapi"
+    title: "Exposed LangServe LLM Orchestration OpenAPI Specification"
+    default_severity: "medium"
+    cwe_id: "CWE-200"
+    category: "shadow_ai"
+    is_shadow_ai_detector: true
+    ai_service_type: "orchestration"
+    deterministic_explanation: >
+      A LangServe / LangChain orchestration service exposed its /openapi.json
+      specification publishing /invoke and /batch chain endpoints. Exposed
+      orchestration APIs may allow unauthorized chain invocation or reconnaissance
+      of downstream tool and retrieval integrations.
+    deterministic_remediation: >
+      Require authentication on all orchestration routes, disable public OpenAPI
+      documentation in production, enforce strict input validation and egress
+      filtering, and register the service in the AI Asset Governance Register.
+    governance_implication: >
+      AI orchestration services connecting models to internal tools or data stores
+      require explicit owner sign-off, data-classification review, and change-control governance.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-ASSESSMENT-ACCESS"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports risk assessment of exposed middleware orchestrating backend compute or data integrations."
+      - framework_name: "National AI Action Plan 2026-2030 (AI Nation 2030)"
+        provision_code: "AI-NATION-2030-E14-INVENTORY"
+        legal_status: "published_policy"
+        effective_date: "2026-01-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports Enabler E14 governance visibility across AI orchestration pipelines."
+      - framework_name: "National Guidelines on AI Governance and Ethics (AIGE 2024)"
+        provision_code: "AIGE-2024-ROBUSTNESS-SECURITY"
+        legal_status: "published_policy"
+        effective_date: "2024-09-20"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Aligns with AIGE 2024 Robustness & Security guidance for AI pipelines."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.2 covers internal control adequacy and governance review."
+      - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+        provision_code: "AI-BILL-2027-PRIN-RISK-MGMT"
+        legal_status: "proposed_legislation"
+        effective_date: null
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle-level readiness mapping for AI pipeline risk management."
+
+  - check_id: "ai-qdrant-collections-unauth"
+    title: "Unauthenticated Qdrant Vector Database Collections Exposure"
+    default_severity: "high"
+    cwe_id: "CWE-306"
+    category: "shadow_ai"
+    is_shadow_ai_detector: true
+    ai_service_type: "vector_db"
+    deterministic_explanation: >
+      An unauthenticated Qdrant vector database API (/collections) responded with
+      vector collection metadata without enforcing API key authentication. Exposed
+      vector stores used in RAG pipelines can risk unauthorized retrieval or
+      modification of embedded organizational documents and payload metadata.
+    deterministic_remediation: >
+      Configure mandatory Qdrant API key authentication, bind Qdrant strictly to
+      private internal networks, encrypt traffic in transit with TLS, and verify
+      what document corpora are indexed before updating the AI Asset Governance Register.
+    governance_implication: >
+      Unauthenticated vector database exposure requires immediate technical review
+      by the asset owner and, if personal data corpora are indexed, internal review
+      by the Data Protection Officer (DPO) under organizational incident procedures.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-S12B-SECURITY-REVIEW"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Technical exposure indicator requiring DPO verification of indexed data classification; automated scanning cannot determine whether personal data is stored or whether a statutory breach occurred."
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-ASSESSMENT-DATASTORE"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports risk assessment of unauthenticated datastore interfaces within enterprise or NCII scope."
+      - framework_name: "National AI Action Plan 2026-2030 (AI Nation 2030)"
+        provision_code: "AI-NATION-2030-E14-INVENTORY"
+        legal_status: "published_policy"
+        effective_date: "2026-01-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Enabler E14 encourages comprehensive governance over AI data infrastructure."
+      - framework_name: "National Guidelines on AI Governance and Ethics (AIGE 2024)"
+        provision_code: "AIGE-2024-PRIVACY-SECURITY"
+        legal_status: "published_policy"
+        effective_date: "2024-09-20"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Aligns with AIGE 2024 Privacy, Data Governance, and Security principles."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 cover risk management and internal controls over enterprise data assets."
+      - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+        provision_code: "AI-BILL-2027-PRIN-DATA-SECURITY"
+        legal_status: "proposed_legislation"
+        effective_date: null
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle-level readiness mapping for AI training/RAG data store security."
+
+  # ---------------------------------------------------------------------------
+  # Demo Target & Web Exposure / Misconfiguration Checks
+  # ---------------------------------------------------------------------------
+  - check_id: "juice-shop-surface-version"
+    title: "OWASP Juice Shop Application Version Disclosure (Demo Target)"
+    default_severity: "info"
+    cwe_id: "CWE-200"
+    category: "web_exposure"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The target web application exposed its exact application version string on
+      an unauthenticated API endpoint (/rest/admin/application-version). Exposing
+      precise software versions assists external reconnaissance when matching
+      deployments against publicly disclosed vulnerabilities.
+    deterministic_remediation: >
+      Restrict administrative and version diagnostic endpoints to authenticated
+      internal operations networks, suppress unnecessary version banners in HTTP
+      responses, and track deployed software versions in an internal CMDB.
+    governance_implication: >
+      Publicly readable version endpoints indicate opportunities to tighten
+      external attack-surface hardening standards and baseline web configuration controls.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-SURFACE-HYGIENE"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Provides baseline asset and attack-surface hygiene evidence during internal or authorized risk assessments."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.1 supports ongoing technology risk monitoring and baseline configuration governance."
+      - framework_name: "Proposed Malaysia AI Governance Bill (2027)"
+        provision_code: "AI-BILL-2027-PRIN-SECURITY-HYGIENE"
+        legal_status: "proposed_legislation"
+        effective_date: null
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle-level readiness mapping for general technical security hygiene on host systems."
+
+  - check_id: "http-missing-security-headers"
+    title: "Missing HTTP Security Response Headers"
+    default_severity: "info"
+    cwe_id: "CWE-693"
+    category: "web_misconfiguration"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      One or more standard defensive HTTP response headers (such as
+      Content-Security-Policy, Strict-Transport-Security, X-Frame-Options, or
+      X-Content-Type-Options) were absent from the observed HTTP response. Missing
+      browser security headers weaken defense-in-depth against XSS and clickjacking.
+    deterministic_remediation: >
+      Configure reverse proxies and web servers to emit Strict-Transport-Security
+      (on HTTPS), Content-Security-Policy, X-Frame-Options: DENY, and
+      X-Content-Type-Options: nosniff consistently across public endpoints.
+    governance_implication: >
+      Missing security headers indicate gaps in standardized web-tier hardening
+      baselines that should be tracked in periodic risk and internal control reviews.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-BASELINE-HARDENING"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Baseline web configuration evidence for internal cybersecurity risk management."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 address internal control baselines across operational systems."
+
+  - check_id: "cors-misconfig"
+    title: "Permissive Cross-Origin Resource Sharing (CORS) Configuration"
+    default_severity: "medium"
+    cwe_id: "CWE-942"
+    category: "web_misconfiguration"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The observed HTTP endpoint returned an overly permissive
+      Access-Control-Allow-Origin policy. Overly broad CORS policies can permit
+      untrusted origins to read sensitive API responses in authenticated browser sessions.
+    deterministic_remediation: >
+      Restrict Access-Control-Allow-Origin to an explicit allowlist of trusted
+      application origins and never combine wildcard origin reflection with
+      Access-Control-Allow-Credentials: true.
+    governance_implication: >
+      Permissive cross-origin policies should be reviewed by application owners to
+      confirm whether sensitive operational or personal data is exposed to browser clients.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-SECURITY-PRINCIPLE"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Requires application owner review of technical safeguards where browser sessions handle personal data; not a determination of a breach."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.2 supports periodic review of application security controls."
+
+  # ---------------------------------------------------------------------------
+  # DNS & Email Security Checks (dnsx & checkdmarc)
+  # ---------------------------------------------------------------------------
+  - check_id: "dns-dangling-cname"
+    title: "Potential Dangling CNAME Record"
+    default_severity: "medium"
+    cwe_id: "CWE-284"
+    category: "dns_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      A DNS CNAME record was observed without a corresponding resolved A record.
+      Dangling CNAME entries pointing to deprovisioned third-party cloud or SaaS
+      hostnames can create subdomain takeover exposure if unclaimed externally.
+    deterministic_remediation: >
+      Verify ownership of the CNAME target resource and promptly remove stale DNS
+      records for decommissioned services through formal DNS change management.
+    governance_implication: >
+      Stale external DNS entries reflect gaps in asset decommissioning controls and
+      third-party service offboarding governance.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-ASSET-DECOMMISSIONING"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports external asset hygiene and lifecycle controls during cybersecurity risk assessments."
+      - framework_name: "Computer Crimes Act 1997 (Act 563)"
+        provision_code: "CCA1997-UNAUTHORIZED-CONTROL-RISK"
+        legal_status: "existing_law"
+        effective_date: "2000-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Highlights operational risk of unauthorized third-party claim over an organizational subdomain."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 cover IT asset governance and risk controls."
+
+  - check_id: "email-dmarc-missing"
+    title: "Missing DMARC Policy Record"
+    default_severity: "medium"
+    cwe_id: "CWE-290"
+    category: "email_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      No valid _dmarc TXT policy record was observed for the domain. Without DMARC,
+      receiving mail servers lack domain-owner instructions on rejecting or
+      quarantining spoofed emails impersonating the organization.
+    deterministic_remediation: >
+      Publish a _dmarc TXT record starting with aggregate reporting (p=none; rua=...)
+      and progress to enforcement (p=quarantine or p=reject) after verifying legitimate senders.
+    governance_implication: >
+      Absent email authentication controls increase organizational phishing and
+      impersonation exposure affecting employees, customers, and counterparties.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-MITIGATION-CONTROLS"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports domain impersonation risk mitigation evidence during cybersecurity assessments."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.1 addresses organizational risk management frameworks."
+
+  - check_id: "email-dmarc-policy-none"
+    title: "Non-Enforcing DMARC Policy (p=none)"
+    default_severity: "low"
+    cwe_id: "CWE-290"
+    category: "email_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The domain publishes a DMARC record configured in monitor-only mode (p=none),
+      which collects reports without instructing receiving servers to quarantine or
+      reject spoofed messages.
+    deterministic_remediation: >
+      Review DMARC aggregate reports, align SPF and DKIM for all authorized mail
+      senders, and transition the policy to p=quarantine or p=reject.
+    governance_implication: >
+      Monitor-only email authentication indicates incomplete transition from
+      visibility to enforced anti-spoofing governance.
+    regulatory_mappings:
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.2 covers internal control maturity and effectiveness."
+
+  - check_id: "email-spf-missing"
+    title: "Missing SPF Record"
+    default_severity: "medium"
+    cwe_id: "CWE-290"
+    category: "email_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      No valid Sender Policy Framework (SPF) TXT record was detected for the domain.
+      Without SPF, mail receivers cannot verify which outbound IP addresses are
+      authorized to transmit email on behalf of the domain.
+    deterministic_remediation: >
+      Publish an explicit v=spf1 TXT record enumerating authorized mail servers and
+      terminating with ~all or -all, paired with DKIM and DMARC enforcement.
+    governance_implication: >
+      Missing outbound sender authorization increases brand spoofing risk and should
+      be tracked under external communication security controls.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-MITIGATION-CONTROLS"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Provides baseline email authentication evidence for cybersecurity risk review."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.1 supports documented enterprise risk controls."
+
+  - check_id: "email-spf-permissive"
+    title: "Permissive SPF Record (+all)"
+    default_severity: "high"
+    cwe_id: "CWE-290"
+    category: "email_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The domain's SPF TXT record includes +all, which explicitly authorizes any
+      internet host to send email claiming to originate from the domain.
+    deterministic_remediation: >
+      Replace +all immediately with ~all or -all after confirming authorized sending
+      infrastructure, and verify alignment with DKIM and DMARC policies.
+    governance_implication: >
+      A permissive +all mail authorization record weakens anti-phishing controls and
+      warrants prompt DNS governance remediation.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-RISK-MITIGATION-CONTROLS"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Highlights high-priority external communication control weakness for remediation."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 cover risk mitigation and internal control effectiveness."
+
+  # ---------------------------------------------------------------------------
+  # TLS / Cryptographic Transport Checks (tlsx)
+  # ---------------------------------------------------------------------------
+  - check_id: "tls-cert-expired"
+    title: "Expired TLS Certificate"
+    default_severity: "high"
+    cwe_id: "CWE-298"
+    category: "tls_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The TLS endpoint presented an X.509 certificate whose validity period
+      (notAfter) has expired. Expired certificates break client trust verification
+      and can cause users or integrations to bypass TLS validation.
+    deterministic_remediation: >
+      Renew and deploy a valid certificate from a trusted certificate authority and
+      implement automated certificate expiry monitoring and renewal workflows.
+    governance_implication: >
+      Expired public TLS certificates indicate gaps in certificate lifecycle
+      management and operational continuity controls.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-TRANSPORT-SECURITY"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Transport encryption hygiene supports review of practical security safeguards where personal data transits the endpoint."
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-CRYPTO-LIFECYCLE"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports review of cryptographic lifecycle management during cybersecurity risk assessments."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.2 covers internal control monitoring for operational technology."
+
+  - check_id: "tls-self-signed-cert"
+    title: "Self-Signed TLS Certificate"
+    default_severity: "medium"
+    cwe_id: "CWE-295"
+    category: "tls_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The TLS endpoint presented a self-signed X.509 certificate not chained to a
+      publicly trusted certificate authority, preventing standard clients from
+      authenticating server identity without manual trust overrides.
+    deterministic_remediation: >
+      Replace self-signed certificates on external services with certificates issued
+      by a publicly trusted CA, or restrict internal-CA endpoints to private networks.
+    governance_implication: >
+      Self-signed certificates on external surfaces often indicate unmanaged staging
+      or shadow infrastructure lacking standard release-gate approvals.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-CRYPTO-LIFECYCLE"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports review of cryptographic trust controls across external infrastructure."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.1 covers risk management oversight over deployed services."
+
+  - check_id: "tls-hostname-mismatch"
+    title: "TLS Certificate Hostname Mismatch"
+    default_severity: "medium"
+    cwe_id: "CWE-297"
+    category: "tls_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The X.509 certificate Subject Alternative Names (SANs) did not match the
+      requested SNI hostname, causing TLS identity verification failures for standard clients.
+    deterministic_remediation: >
+      Issue and bind a TLS certificate containing the exact FQDN in its SAN list
+      and audit virtual-host SNI routing configuration.
+    governance_implication: >
+      Certificate hostname mismatches indicate misconfigured TLS termination or
+      incomplete DNS/certificate lifecycle coordination.
+    regulatory_mappings:
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practice 10.2 covers internal control accuracy in service configuration."
+
+  - check_id: "tls-deprecated-protocol"
+    title: "Deprecated TLS Protocol Version Enabled"
+    default_severity: "medium"
+    cwe_id: "CWE-327"
+    category: "tls_security"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      The endpoint negotiated a deprecated TLS/SSL protocol version (SSLv3, TLS 1.0,
+      or TLS 1.1). Legacy protocol versions have known cryptographic weaknesses and
+      are deprecated under modern industry standards.
+    deterministic_remediation: >
+      Disable SSLv3, TLS 1.0, and TLS 1.1 on load balancers and web servers,
+      enforcing TLS 1.2 (with AEAD ciphers) and TLS 1.3 exclusively.
+    governance_implication: >
+      Legacy transport protocols should be retired under cryptographic baseline
+      policies to maintain defensible transport security.
+    regulatory_mappings:
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-TRANSPORT-SECURITY"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports evaluation of practical cryptographic safeguards when personal data transits external endpoints."
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-CRYPTO-BASELINE"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Provides cryptographic configuration evidence for cybersecurity risk assessments."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 address ongoing internal control standards."
+
+  # ---------------------------------------------------------------------------
+  # Generic Fallback Profiles for Uncataloged Nuclei CVE / KEV & Exposure Checks
+  # ---------------------------------------------------------------------------
+  - check_id: "generic-kev-cve"
+    title: "Known Exploited Vulnerability (CISA KEV) Detected"
+    default_severity: "critical"
+    cwe_id: "CWE-1395"
+    category: "known_exploited_cve"
+    is_shadow_ai_detector: false
+    ai_service_type: null
+    deterministic_explanation: >
+      A software vulnerability matching an entry in the CISA Known Exploited
+      Vulnerabilities (KEV) catalog was observed on the target asset. KEV entries
+      indicate documented active exploitation in the wild and warrant expedited
+      patch verification.
+    deterministic_remediation: >
+      Apply the vendor-supplied security update or documented compensating mitigation
+      on an expedited remediation schedule, then re-run verification scanning to confirm closure.
+    governance_implication: >
+      Known exploited vulnerabilities on external infrastructure require prioritized
+      patch governance, risk-owner escalation, and timely verification records for audit review.
+    regulatory_mappings:
+      - framework_name: "Cyber Security Act 2024 (Act 854)"
+        provision_code: "ACT854-VULN-REMEDIATION"
+        legal_status: "existing_law"
+        effective_date: "2024-08-26"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Supports prioritized vulnerability management and risk-treatment evidence."
+      - framework_name: "Personal Data Protection Act 2010 (Act 709) & PDPA (Amendment) Act 2024 (Act A1727)"
+        provision_code: "PDPA-S9-SECURITY-PRINCIPLE"
+        legal_status: "existing_law"
+        effective_date: "2025-06-01"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Requires organizational security review of affected systems handling personal data; technical detection does not confirm unauthorized data disclosure."
+      - framework_name: "Malaysian Code on Corporate Governance (MCCG 2021)"
+        provision_code: "MCCG-2021-B-10.1-10.2"
+        legal_status: "published_policy"
+        effective_date: "2021-04-28"
+        reviewer: "Project Strata Regulatory Review"
+        mapping_version: "v1.0.0"
+        rationale: "Principle B, Practices 10.1 & 10.2 address timely risk mitigation and board oversight."

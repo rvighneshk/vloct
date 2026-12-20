@@ -25,6 +25,7 @@ from app.db.models import (
 from app.schemas.worker import AssetIngest, WorkerIngestRequest, WorkerIngestResponse
 from app.security.crypto import build_evidence_aad, encrypt_evidence
 from app.security.scope import hostname_in_scope_snapshot, normalize_hostname
+from app.services.ai_register import upsert_auto_discovered_ai_asset
 from app.services.feeds import get_latest_enrichment_timestamp, normalize_cve_id
 
 _MULTI_SLASH_RE = re.compile(r"/{2,}")
@@ -352,6 +353,16 @@ async def ingest_worker_batch(
         )
         await session.execute(obs_stmt)
         observations_created += 1
+
+        # Auto-populate hybrid AI Asset Governance Register for Shadow AI detections
+        await upsert_auto_discovered_ai_asset(
+            session,
+            tenant_id=tenant_id,
+            asset=asset,
+            finding=finding,
+            catalog_entry=catalog_entry,
+            now=now,
+        )
 
     await session.flush()
     return WorkerIngestResponse(

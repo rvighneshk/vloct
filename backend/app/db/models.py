@@ -271,3 +271,37 @@ class EpssScore(Base):
     model_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
     imported_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+
+class AiAssetRegister(Base):
+    __tablename__ = "ai_asset_register"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["host_asset_id", "tenant_id"],
+            ["assets.id", "assets.tenant_id"],
+        ),
+        ForeignKeyConstraint(
+            ["source_finding_id", "tenant_id"],
+            ["findings.id", "findings.tenant_id"],
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    service_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    service_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    discovery_source: Mapped[str] = mapped_column(String(24), nullable=False)
+    host_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    external_endpoint: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    business_owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    technical_owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    hosting_location: Mapped[str] = mapped_column(String(128), nullable=False, default="unknown")
+    data_classification: Mapped[str] = mapped_column(String(32), nullable=False, default="unclassified")
+    approved_use_case: Mapped[str | None] = mapped_column(Text, nullable=True)
+    governance_status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified")
+    source_finding_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    last_verified_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
