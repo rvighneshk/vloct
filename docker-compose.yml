@@ -210,6 +210,79 @@ services:
           cpus: "1.50"
           memory: 960M
 
+  # Milestone 4: Air-gapped on control-net ONLY by default (zero internet / IMDS / LAN access)
+  triage-worker:
+    build:
+      context: ./triage
+      dockerfile: Dockerfile.triage
+    profiles: ["m4", "full"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    user: "10002:10002"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10002,gid=10002,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      API_INTERNAL_BASE_URL: http://172.28.1.10:8000
+      TRIAGE_API_TOKEN: ${TRIAGE_API_TOKEN}
+      LLM_MOCK_MODE: ${LLM_MOCK_MODE:-true}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://sovereign-llm.internal.my/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-mock-not-used-when-mock-mode-true}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5-14b-instruct}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+    networks:
+      control-net:
+        ipv4_address: 172.28.1.30
+    mem_limit: 160m
+    memswap_limit: 160m
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 160M
+
+  # Milestone 4: Unprivileged Nginx (:8080) attached to edge-net so host port 127.0.0.1:8080 binds cleanly
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile.web
+    profiles: ["m4", "full"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    user: "101:101"
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=101,gid=101,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      control-net:
+        ipv4_address: 172.28.1.40
+      edge-net:
+        ipv4_address: 172.28.5.40
+    mem_limit: 96m
+    memswap_limit: 96m
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 96M
+
   demo-target:
     image: bkimminich/juice-shop:v17.1.1
     profiles: ["demo"]

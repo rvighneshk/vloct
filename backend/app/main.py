@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.api.internal.triage import router as internal_triage_router
 from app.api.internal.worker import router as internal_worker_router
 from app.api.v1.ai_register import router as ai_register_router
 from app.api.v1.auth import router as auth_router
@@ -85,7 +86,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Project Strata — Sovereign Cybersecurity & AI Governance Platform",
-    version="0.3.0-m3",
+    version="1.0.0-m4",
     lifespan=lifespan,
 )
 app.add_middleware(InternalBodySizeLimitMiddleware)
@@ -116,3 +117,4 @@ app.include_router(feeds_router)
 app.include_router(ai_register_router)
 app.include_router(reports_router)
 app.include_router(internal_worker_router)
+app.include_router(internal_triage_router)

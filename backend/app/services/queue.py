@@ -56,15 +56,22 @@ async def reap_stale_jobs(session: AsyncSession) -> int:
             job.updated_at = now
             if job.scan_id is not None and job.tenant_id is not None:
                 await set_tenant_context(session, job.tenant_id)
-                await session.execute(
-                    update(Scan)
-                    .where(Scan.id == job.scan_id, Scan.status.in_(("queued", "running")))
-                    .values(
-                        status="failed",
-                        completed_at=now,
-                        error_summary="Scan job dead-lettered after lease timeout exceeded max attempts",
+                if job.job_type == "triage":
+                    await session.execute(
+                        update(Scan)
+                        .where(Scan.id == job.scan_id, Scan.triage_status.in_(("queued", "running")))
+                        .values(triage_status="fallback_deterministic")
                     )
-                )
+                else:
+                    await session.execute(
+                        update(Scan)
+                        .where(Scan.id == job.scan_id, Scan.status.in_(("queued", "running")))
+                        .values(
+                            status="failed",
+                            completed_at=now,
+                            error_summary="Scan job dead-lettered after lease timeout exceeded max attempts",
+                        )
+                    )
 
     await session.flush()
     return reaped_count

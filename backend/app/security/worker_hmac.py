@@ -157,3 +157,33 @@ async def require_scanner_lease(
             detail="Missing X-Lease-Token header",
         )
     return verify_lease_token(x_lease_token, expected_role="scanner")
+
+
+async def require_triage_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+) -> str:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing triage bearer token",
+        )
+    settings = get_settings()
+    presented = credentials.credentials
+    if not hmac.compare_digest(presented, settings.TRIAGE_API_TOKEN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: triage token required",
+        )
+    return presented
+
+
+async def require_triage_lease(
+    _token: str = Depends(require_triage_token),
+    x_lease_token: str | None = Header(default=None, alias="X-Lease-Token"),
+) -> VerifiedLease:
+    if not x_lease_token:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing X-Lease-Token header",
+        )
+    return verify_lease_token(x_lease_token, expected_role="triage")

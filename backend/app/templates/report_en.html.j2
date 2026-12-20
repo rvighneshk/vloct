@@ -217,7 +217,8 @@
       </div>
       <div>
         <span class="pill">Mode: {{ report.provenance.generation_mode }}</span>
-        <span class="pill">LLM Used: {{ "Yes" if report.provenance.llm_used else "No (Zero-LLM)" }}</span>
+        <span class="pill">LLM Used: {{ "Yes (Validated Hybrid)" if report.provenance.llm_used else "No (Zero-LLM)" }}</span>
+        <span class="pill">Triage: {{ report.provenance.triage_status }}</span>
         <span class="pill">Vantage: {{ report.provenance.vantage_point }}</span>
       </div>
     </div>
@@ -358,7 +359,17 @@
           </div>
 
           <div class="tier-block">
-            <div class="tier-title">Tier 2 — Security Interpretation (Source: {{ f.tier_2_security_interpretation.source }})</div>
+            <div class="tier-title">
+              Tier 2 — Security Interpretation (Source: {{ f.tier_2_security_interpretation.source }})
+              <span class="pill" style="margin-left: 6px;">{{ f.tier_2_security_interpretation.provenance_badge }}</span>
+            </div>
+            {% if f.tier_2_security_interpretation.llm_provenance %}
+              <div class="subtitle" style="margin-bottom: 4px;">
+                Validated LLM Slot &mdash; Provider: <code>{{ f.tier_2_security_interpretation.llm_provenance.provider_mode }}</code> |
+                Model: <code>{{ f.tier_2_security_interpretation.llm_provenance.model_name }}</code> |
+                Validated At: <code>{{ f.tier_2_security_interpretation.llm_provenance.validated_at or "N/A" }}</code>
+              </div>
+            {% endif %}
             <p style="margin: 4px 0;"><strong>Risk Explanation:</strong> {{ f.tier_2_security_interpretation.explanation }}</p>
             <p style="margin: 4px 0;"><strong>Recommended Remediation:</strong> {{ f.tier_2_security_interpretation.remediation }}</p>
           </div>

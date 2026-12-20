@@ -86,7 +86,15 @@ class FindingResponse(BaseModel):
 
 
 class FindingDetailResponse(FindingResponse):
+    llm_explanation_json: dict[str, Any] | None = None
     observations: list[ObservationSummary] = Field(default_factory=list)
+
+
+class FindingReviewUpdateRequest(BaseModel):
+    human_review_status: str = Field(
+        ...,
+        pattern=r"^(pending|reviewed|accepted_risk|false_positive)$",
+    )
 
 
 class ScanJsonSummaryResponse(BaseModel):

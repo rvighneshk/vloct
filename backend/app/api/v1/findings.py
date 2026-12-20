@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Asset, Finding, FindingObservation
 from app.db.session import get_db_session, set_tenant_context
-from app.schemas.scans import FindingDetailResponse, FindingResponse, ObservationSummary
+from app.schemas.scans import (
+    FindingDetailResponse,
+    FindingResponse,
+    FindingReviewUpdateRequest,
+    ObservationSummary,
+)
 from app.security.auth import CurrentUser, get_current_user
 
 router = APIRouter(prefix="/api/v1/findings", tags=["findings"])
@@ -136,6 +141,7 @@ async def get_finding(
         epss_percentile=float(observations[0].epss_percentile)
         if (observations and observations[0].epss_percentile is not None)
         else None,
+        llm_explanation_json=finding.llm_explanation_json,
         observations=[
             ObservationSummary(
                 id=o.id,
@@ -150,4 +156,64 @@ async def get_finding(
             )
             for o in observations
         ],
+    )
+
+
+@router.patch("/{finding_id}/review", response_model=FindingResponse)
+async def update_finding_review_status(
+    finding_id: uuid.UUID,
+    payload: FindingReviewUpdateRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> FindingResponse:
+    """Record human Tier-4 review sign-off status for a finding within the caller's tenant."""
+    async with session.begin():
+        await set_tenant_context(session, user.tenant_id)
+        res = await session.execute(
+            select(Finding, Asset)
+            .join(Asset, Finding.asset_id == Asset.id)
+            .where(Finding.id == finding_id)
+        )
+        row = res.first()
+        if row is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found")
+        finding, asset = row
+        finding.human_review_status = payload.human_review_status
+        if payload.human_review_status in ("accepted_risk", "false_positive"):
+            finding.status = payload.human_review_status
+        await session.flush()
+
+        obs_res = await session.execute(
+            select(FindingObservation)
+            .where(FindingObservation.finding_id == finding.id)
+            .order_by(FindingObservation.observed_at.desc())
+            .limit(1)
+        )
+        latest_obs = obs_res.scalar_one_or_none()
+
+    return FindingResponse(
+        id=finding.id,
+        tenant_id=finding.tenant_id,
+        asset_id=finding.asset_id,
+        hostname=asset.hostname,
+        port=asset.port,
+        scheme=asset.scheme,
+        check_id=finding.check_id,
+        title=finding.title,
+        normalized_endpoint=finding.normalized_endpoint,
+        dedup_fingerprint=finding.dedup_fingerprint,
+        cve_id=finding.cve_id,
+        cwe_id=finding.cwe_id,
+        severity=finding.severity,
+        severity_source=finding.severity_source,
+        severity_original=finding.severity_original,
+        confidence=finding.confidence,
+        status=finding.status,
+        human_review_status=finding.human_review_status,
+        first_seen=finding.first_seen,
+        last_seen=finding.last_seen,
+        latest_evidence_sha256_hash=latest_obs.evidence_sha256_hash if latest_obs else None,
+        kev_date_added=latest_obs.kev_date_added if latest_obs else None,
+        epss_score=float(latest_obs.epss_score) if (latest_obs and latest_obs.epss_score is not None) else None,
+        epss_percentile=float(latest_obs.epss_percentile) if (latest_obs and latest_obs.epss_percentile is not None) else None,
     )

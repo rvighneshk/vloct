@@ -1,0 +1,14 @@
+FROM python:3.12.8-alpine3.20
+
+RUN apk add --no-cache iptables iptables-legacy
+
+COPY triage-firewall-init.sh /tmp/triage-firewall-init.sh
+
+RUN tr -d '\r' < /tmp/triage-firewall-init.sh > /usr/local/bin/triage-firewall-init.sh && \
+    chmod 0755 /usr/local/bin/triage-firewall-init.sh && \
+    rm -f /tmp/triage-firewall-init.sh
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+ENTRYPOINT ["/usr/local/bin/triage-firewall-init.sh"]

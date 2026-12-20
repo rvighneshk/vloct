@@ -26,6 +26,7 @@ from app.schemas.reports import (
     CoverageToolRunRow,
     DeterministicScanReport,
     FindingReportBlock,
+    LlmProvenanceBadge,
     NotAssessedEntry,
     PartitionedRegulatoryMappings,
     RegulatoryFrameworkReference,
@@ -257,6 +258,7 @@ async def build_deterministic_scan_report(
     severity_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
     kev_flagged_findings = 0
     shadow_ai_findings = 0
+    llm_validated_findings = 0
 
     # Track framework references across findings for the Regulatory Reference Index
     framework_finding_ids: dict[str, set[uuid.UUID]] = {}
@@ -315,6 +317,7 @@ async def build_deterministic_scan_report(
                 source="check_catalog",
                 explanation=cat_entry.deterministic_explanation,
                 remediation=cat_entry.deterministic_remediation,
+                provenance_badge="Deterministic (Check Catalog)",
             )
             partitioned = _partition_mappings(cat_entry.regulatory_mappings_json)
             is_shadow_ai = bool(cat_entry.is_shadow_ai_detector)
@@ -326,11 +329,41 @@ async def build_deterministic_scan_report(
                 source="deterministic_fallback",
                 explanation=exp_txt,
                 remediation=rem_txt,
+                provenance_badge="Deterministic (Fallback)",
             )
             partitioned = PartitionedRegulatoryMappings()
             is_shadow_ai = False
             ai_service_type = None
             gov_summary = gov_txt
+
+        # Include provenance-badged validated LLM explanation ONLY when this scan completed triage
+        llm_data = finding.llm_explanation_json
+        if (
+            scan.triage_status == "completed"
+            and isinstance(llm_data, dict)
+            and llm_data.get("source") == "llm_validated"
+            and llm_data.get("scan_id") == str(scan.id)
+            and llm_data.get("explanation")
+            and llm_data.get("remediation")
+        ):
+            provider_mode = str(llm_data.get("provider_mode") or "mock")
+            model_name = str(llm_data.get("model_name") or "unknown")
+            tier2 = Tier2SecurityInterpretation(
+                source="llm_validated",
+                explanation=str(llm_data["explanation"]),
+                remediation=str(llm_data["remediation"]),
+                provenance_badge=f"LLM Validated ({provider_mode}: {model_name})",
+                llm_provenance=LlmProvenanceBadge(
+                    provider_mode=provider_mode,
+                    model_name=model_name,
+                    validated_at=str(llm_data.get("validated_at")) if llm_data.get("validated_at") else None,
+                    deterministic_fallback_available=bool(
+                        llm_data.get("deterministic_fallback_available", True)
+                    ),
+                    redaction_counts=dict(llm_data.get("redaction_counts") or {}),
+                ),
+            )
+            llm_validated_findings += 1
 
         if is_shadow_ai:
             shadow_ai_findings += 1
@@ -506,10 +539,13 @@ async def build_deterministic_scan_report(
         for a in all_assets
     ]
 
+    llm_used = scan.triage_status == "completed" and llm_validated_findings > 0
+    generation_mode = "hybrid_llm_validated" if llm_used else "deterministic"
+
     return DeterministicScanReport(
         provenance=ReportProvenance(
-            generation_mode="deterministic",
-            llm_used=False,
+            generation_mode=generation_mode,
+            llm_used=llm_used,
             generated_at=now,
             tenant_id=tenant.id,
             tenant_name=tenant.name,

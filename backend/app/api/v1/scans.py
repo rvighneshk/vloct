@@ -6,10 +6,20 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.db.models import Asset, Finding, FindingObservation, JobQueue, Scan, ScopeAuthorization, ToolRun
+from app.db.models import (
+    Asset,
+    Finding,
+    FindingObservation,
+    JobQueue,
+    Scan,
+    ScopeAuthorization,
+    ToolRun,
+    TriageAuditLog,
+)
 from app.db.session import get_db_session, set_tenant_context
 from app.schemas.scans import (
     FindingResponse,
@@ -19,6 +29,7 @@ from app.schemas.scans import (
     ScanResponse,
     ToolRunResponse,
 )
+from app.schemas.triage import TriageAuditLogResponse, TriageEnqueueResponse
 from app.security.auth import CurrentUser, get_current_user, require_admin
 from app.security.scope import DEMO_TARGET_HOST, hostname_matches_scope, normalize_hostname
 
@@ -321,3 +332,110 @@ async def get_scan_summary(
         assets=assets_out,
         findings=findings_out,
     )
+
+
+@router.post(
+    "/{scan_id}/triage",
+    response_model=TriageEnqueueResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def enqueue_scan_triage(
+    scan_id: uuid.UUID,
+    user: CurrentUser = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> TriageEnqueueResponse:
+    """Trigger optional Sovereign LLM / Mock triage explanation job for a completed scan."""
+    now = dt.datetime.now(dt.timezone.utc)
+    try:
+        async with session.begin():
+            await set_tenant_context(session, user.tenant_id)
+            scan_res = await session.execute(select(Scan).where(Scan.id == scan_id))
+            scan = scan_res.scalar_one_or_none()
+            if scan is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
+            if scan.status not in ("completed", "partial"):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Triage requires a completed or partial scan (current status: {scan.status})",
+                )
+
+            existing_res = await session.execute(
+                select(JobQueue).where(
+                    JobQueue.scan_id == scan.id,
+                    JobQueue.job_type == "triage",
+                    JobQueue.status.in_(("queued", "running")),
+                )
+            )
+            existing_job = existing_res.scalar_one_or_none()
+            if existing_job is not None:
+                return TriageEnqueueResponse(
+                    scan_id=scan.id,
+                    job_id=existing_job.id,
+                    triage_status=scan.triage_status,
+                )
+
+            job = JobQueue(
+                id=uuid.uuid4(),
+                tenant_id=user.tenant_id,
+                scan_id=scan.id,
+                scope_id=None,
+                job_type="triage",
+                priority=5,
+                payload_json={
+                    "scan_id": str(scan.id),
+                    "requested_by_user_id": str(user.user_id),
+                    "requested_at": now.isoformat(),
+                },
+                status="queued",
+            )
+            session.add(job)
+            scan.triage_status = "queued"
+            await session.flush()
+    except IntegrityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A triage job is already active for this scan",
+        ) from exc
+
+    return TriageEnqueueResponse(
+        scan_id=scan_id,
+        job_id=job.id,
+        triage_status="queued",
+    )
+
+
+@router.get("/{scan_id}/triage-audit", response_model=list[TriageAuditLogResponse])
+async def list_scan_triage_audit(
+    scan_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[TriageAuditLogResponse]:
+    async with session.begin():
+        await set_tenant_context(session, user.tenant_id)
+        scan_res = await session.execute(select(Scan).where(Scan.id == scan_id))
+        if scan_res.scalar_one_or_none() is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
+
+        audit_res = await session.execute(
+            select(TriageAuditLog)
+            .where(TriageAuditLog.scan_id == scan_id)
+            .order_by(TriageAuditLog.created_at.desc())
+        )
+        rows = list(audit_res.scalars().all())
+
+    return [
+        TriageAuditLogResponse(
+            id=r.id,
+            scan_id=r.scan_id,
+            finding_id=r.finding_id,
+            claimed_finding_id_raw=r.claimed_finding_id_raw,
+            provider_mode=r.provider_mode,
+            model_name=r.model_name,
+            prompt_nonce=r.prompt_nonce,
+            redaction_counts_json=r.redaction_counts_json,
+            validation_outcome=r.validation_outcome,
+            rejection_reasons_json=r.rejection_reasons_json,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]

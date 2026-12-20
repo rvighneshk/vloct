@@ -1,0 +1,19 @@
+FROM python:3.12.8-slim-bookworm
+
+RUN groupadd -g 10002 triage && \
+    useradd -u 10002 -g triage -d /tmp -s /sbin/nologin triage
+
+WORKDIR /app
+
+COPY requirements.triage.txt /app/requirements.triage.txt
+RUN pip install --no-cache-dir -r /app/requirements.triage.txt
+
+COPY triage_worker /app/triage_worker
+
+ENV HOME=/tmp \
+    PYTHONPATH=/app \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER 10002:10002
+ENTRYPOINT ["python", "-m", "triage_worker.main"]

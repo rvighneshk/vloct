@@ -305,3 +305,34 @@ class AiAssetRegister(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+
+class TriageAuditLog(Base):
+    __tablename__ = "triage_audit_log"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["scan_id", "tenant_id"],
+            ["scans.id", "scans.tenant_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["finding_id", "tenant_id"],
+            ["findings.id", "findings.tenant_id"],
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    scan_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    claimed_finding_id_raw: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    provider_mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    prompt_nonce: Mapped[str] = mapped_column(String(64), nullable=False)
+    redaction_counts_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    validation_outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    rejection_reasons_json: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+

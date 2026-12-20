@@ -49,10 +49,20 @@ class Tier1TechnicalEvidence(BaseModel):
     observed_snippet: dict[str, Any] = Field(default_factory=dict)
 
 
+class LlmProvenanceBadge(BaseModel):
+    provider_mode: str
+    model_name: str
+    validated_at: str | None = None
+    deterministic_fallback_available: bool = True
+    redaction_counts: dict[str, int] = Field(default_factory=dict)
+
+
 class Tier2SecurityInterpretation(BaseModel):
     source: Literal["check_catalog", "deterministic_fallback", "llm_validated"]
     explanation: str
     remediation: str
+    provenance_badge: str = "Deterministic (Check Catalog)"
+    llm_provenance: LlmProvenanceBadge | None = None
 
 
 class Tier3GovernanceImplication(BaseModel):

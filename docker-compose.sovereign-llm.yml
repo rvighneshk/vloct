@@ -1,0 +1,68 @@
+# Optional Sovereign LLM Egress Override (16 GB+ Production / Customer Deployments ONLY)
+#
+# Usage (when LLM_MOCK_MODE=false and targeting a Malaysian Sovereign GPU OpenAI-compatible gateway):
+#   docker compose -f docker-compose.yml -f docker-compose.sovereign-llm.yml --profile m4 up -d
+#
+# Security model:
+# - Default `docker-compose.yml` keeps `triage-worker` 100% air-gapped on `control-net` (internal: true).
+# - This opt-in override pairs `triage-worker` with `triage-firewall` (`CAP_NET_ADMIN` only, read-only),
+#   which pins TCP egress strictly to `api` (172.28.1.10:8000) and the single resolved `/32` IP + port of
+#   `LLM_BASE_URL`, while unconditionally dropping RFC1918, IMDS (169.254.169.254), Docker bridges, and IPv6.
+
+services:
+  triage-firewall:
+    build:
+      context: ./infra/firewall
+      dockerfile: Dockerfile.triage-firewall
+    profiles: ["m4", "full"]
+    restart: unless-stopped
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_ALLOWED_IP: ${LLM_ALLOWED_IP:-}
+      PYTHONDONTWRITEBYTECODE: "1"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=4m
+      - /run:rw,noexec,nosuid,nodev,size=4m
+    networks:
+      control-net:
+        ipv4_address: 172.28.1.30
+      sovereign-llm-net:
+        ipv4_address: 172.28.6.30
+    mem_limit: 48m
+    memswap_limit: 48m
+    deploy:
+      resources:
+        limits:
+          cpus: "0.15"
+          memory: 48M
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/triage_firewall_ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  triage-worker:
+    depends_on:
+      api:
+        condition: service_healthy
+      triage-firewall:
+        condition: service_healthy
+    network_mode: "service:triage-firewall"
+    networks: !reset []
+    environment:
+      LLM_MOCK_MODE: "false"
+
+networks:
+  sovereign-llm-net:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.28.6.0/24
