@@ -1,0 +1,35 @@
+id: juice-shop-surface-version
+
+info:
+  name: OWASP Juice Shop Application Version Disclosure (Demo Target)
+  author: project-strata
+  severity: info
+  description: >
+    Detects the unauthenticated OWASP Juice Shop application version endpoint on the
+    isolated local demo-target container used for Milestone 1 verification.
+  tags: demo,exposure,juice-shop
+  classification:
+    cwe-id: CWE-200
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/rest/admin/application-version"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: regex
+        part: body
+        regex:
+          - '"version"\s*:\s*"[0-9]+\.[0-9]+'
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - '"version"\s*:\s*"([^"]+)"'

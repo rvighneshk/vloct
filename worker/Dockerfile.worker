@@ -1,0 +1,42 @@
+# Pull official pre-compiled ProjectDiscovery Alpine binaries (0 MB Go compiler RAM, native musl ABI)
+FROM projectdiscovery/httpx:v1.6.10 AS pd-httpx
+FROM projectdiscovery/nuclei:v3.3.8 AS pd-nuclei
+
+FROM python:3.12.8-alpine3.20 AS template-curator
+RUN apk add --no-cache git
+COPY prune_templates.py /tmp/prune_templates.py
+RUN git clone --branch v10.1.0 --depth 1 https://github.com/projectdiscovery/nuclei-templates.git /opt/nuclei-templates && \
+    python /tmp/prune_templates.py /opt/nuclei-templates
+
+FROM python:3.12.8-alpine3.20 AS runtime
+# libpcap (~400 KB) satisfies precompiled naabu shared library linkage in M2 while running -s c connect mode without CAP_NET_RAW
+RUN apk add --no-cache ca-certificates libpcap && \
+    addgroup -g 10001 -S scanner && \
+    adduser -u 10001 -S -G scanner -h /tmp -s /sbin/nologin scanner
+
+WORKDIR /app
+COPY requirements.worker.txt /app/requirements.worker.txt
+RUN pip install --no-cache-dir -r /app/requirements.worker.txt && \
+    rm -f /usr/local/bin/httpx
+
+COPY --from=pd-httpx /usr/local/bin/httpx /usr/local/bin/httpx
+COPY --from=pd-nuclei /usr/local/bin/nuclei /usr/local/bin/nuclei
+COPY --from=template-curator /opt/nuclei-templates /opt/nuclei-templates
+
+COPY custom_templates /opt/custom-templates
+COPY scanner /app/scanner
+
+ENV HOME=/tmp \
+    XDG_CONFIG_HOME=/tmp/.config \
+    XDG_CACHE_HOME=/tmp/.cache \
+    TMPDIR=/tmp \
+    GOMEMLIMIT=420MiB \
+    GOGC=40 \
+    PDCP_API_KEY="" \
+    DISABLE_NUCLEI_UPDATE_CHECK="true" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN httpx -version && nuclei -version
+USER 10001:10001
+ENTRYPOINT ["python", "-m", "scanner.main"]

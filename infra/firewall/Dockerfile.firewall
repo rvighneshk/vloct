@@ -1,0 +1,16 @@
+FROM python:3.12.8-alpine3.20
+
+RUN apk add --no-cache iptables iptables-legacy
+
+COPY firewall-init.sh /tmp/firewall-init.sh
+COPY firewall_daemon.py /tmp/firewall_daemon.py
+
+RUN tr -d '\r' < /tmp/firewall-init.sh > /usr/local/bin/firewall-init.sh && \
+    tr -d '\r' < /tmp/firewall_daemon.py > /usr/local/bin/firewall_daemon.py && \
+    chmod 0755 /usr/local/bin/firewall-init.sh /usr/local/bin/firewall_daemon.py && \
+    rm -f /tmp/firewall-init.sh /tmp/firewall_daemon.py
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+ENTRYPOINT ["/usr/local/bin/firewall-init.sh"]

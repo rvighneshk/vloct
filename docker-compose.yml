@@ -1,0 +1,307 @@
+services:
+  db:
+    build:
+      context: ./infra/db
+      dockerfile: Dockerfile.db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-strata}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-strata_owner}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-strata_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=96MB"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "maintenance_work_mem=32MB"
+      - "-c"
+      - "effective_cache_size=192MB"
+      - "-c"
+      - "max_connections=35"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      db-net:
+        ipv4_address: 172.28.0.5
+    expose:
+      - "5432"
+    mem_limit: 384m
+    memswap_limit: 384m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 384M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_APP_USER:-strata_app} -d ${POSTGRES_DB:-strata}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  db-migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.api
+    image: strata-api:local
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    user: "10000:10000"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_OWNER_URL: ${DATABASE_OWNER_URL}
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+    networks:
+      - db-net
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10000,gid=10000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    memswap_limit: 192m
+
+  api:
+    image: strata-api:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    user: "10000:10000"
+    init: true
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-true}
+      VANTAGE_POINT: ${VANTAGE_POINT:-demo}
+      MAX_CONCURRENT_SCANS: ${MAX_CONCURRENT_SCANS:-1}
+      # NOTE: DATABASE_OWNER_URL is intentionally OMITTED so api cannot bypass or alter RLS
+      DATABASE_APP_URL: ${DATABASE_APP_URL}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      SCANNER_API_TOKEN: ${SCANNER_API_TOKEN}
+      TRIAGE_API_TOKEN: ${TRIAGE_API_TOKEN}
+      WORKER_HMAC_SECRET: ${WORKER_HMAC_SECRET}
+      FIREWALL_HMAC_SECRET: ${FIREWALL_HMAC_SECRET}
+      EVIDENCE_ENCRYPTION_KEYS: ${EVIDENCE_ENCRYPTION_KEYS}
+      LLM_MOCK_MODE: ${LLM_MOCK_MODE:-true}
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+    expose:
+      - "8000"
+    networks:
+      db-net:
+        ipv4_address: 172.28.0.10
+      control-net:
+        ipv4_address: 172.28.1.10
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=10000,gid=10000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 320m
+    memswap_limit: 320m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 320M
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  scan-firewall:
+    build:
+      context: ./infra/firewall
+      dockerfile: Dockerfile.firewall
+    restart: unless-stopped
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-true}
+      VANTAGE_POINT: ${VANTAGE_POINT:-demo}
+      FIREWALL_HMAC_SECRET: ${FIREWALL_HMAC_SECRET}
+      PYTHONDONTWRITEBYTECODE: "1"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=4m
+      - /run:rw,noexec,nosuid,nodev,size=4m
+    networks:
+      control-net:
+        ipv4_address: 172.28.1.20
+      scan-net:
+        ipv4_address: 172.28.2.20
+      demo-net:
+        ipv4_address: 172.28.3.20
+    mem_limit: 48m
+    memswap_limit: 48m
+    deploy:
+      resources:
+        limits:
+          cpus: "0.15"
+          memory: 48M
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/firewall_ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  scanner-worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      scan-firewall:
+        condition: service_healthy
+    network_mode: "service:scan-firewall"
+    user: "10001:10001"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=10001,gid=10001,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    environment:
+      API_INTERNAL_BASE_URL: http://172.28.1.10:8000
+      FIREWALL_CONTROL_URL: http://127.0.0.1:9900
+      PINNED_DNS_SERVER: 127.0.0.1:5353
+      SCANNER_API_TOKEN: ${SCANNER_API_TOKEN}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      VANTAGE_POINT: ${VANTAGE_POINT:-demo}
+      HOME: /tmp
+      XDG_CONFIG_HOME: /tmp/.config
+      XDG_CACHE_HOME: /tmp/.cache
+      TMPDIR: /tmp
+      GOMEMLIMIT: 420MiB
+      GOGC: "40"
+      PDCP_API_KEY: ""
+      DISABLE_NUCLEI_UPDATE_CHECK: "true"
+    mem_limit: 960m
+    memswap_limit: 960m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 960M
+
+  demo-target:
+    image: bkimminich/juice-shop:v17.1.1
+    profiles: ["demo"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: unsafe
+      NODE_OPTIONS: "--max-old-space-size=320"
+    networks:
+      demo-net:
+        ipv4_address: 172.28.3.10
+    expose:
+      - "3000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 496m
+    memswap_limit: 496m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 496M
+
+  # Ephemeral pytest container so tests never share api's 320m cgroup with uvicorn
+  test-runner:
+    image: strata-api:local
+    profiles: ["test"]
+    restart: "no"
+    depends_on:
+      api:
+        condition: service_healthy
+    user: "10000:10000"
+    environment:
+      API_BASE_URL: http://172.28.1.10:8000
+      WEB_BASE_URL: http://172.28.1.40:8080
+      DATABASE_APP_URL: ${DATABASE_APP_URL}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      VANTAGE_POINT: ${VANTAGE_POINT:-demo}
+      EVIDENCE_ENCRYPTION_KEYS: ${EVIDENCE_ENCRYPTION_KEYS}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      SCANNER_API_TOKEN: ${SCANNER_API_TOKEN}
+      TRIAGE_API_TOKEN: ${TRIAGE_API_TOKEN}
+      WORKER_HMAC_SECRET: ${WORKER_HMAC_SECRET}
+      FIREWALL_HMAC_SECRET: ${FIREWALL_HMAC_SECRET}
+      LLM_MOCK_MODE: ${LLM_MOCK_MODE:-true}
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+    networks:
+      - db-net
+      - control-net
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=10000,gid=10000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    memswap_limit: 256m
+
+networks:
+  db-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+  control-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.1.0/24
+  scan-net:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.28.2.0/24
+  demo-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.3.0/24
+  edge-net:
+    driver: bridge
+    internal: false
+    ipam:
+      config:
+        - subnet: 172.28.5.0/24
+
+volumes:
+  pgdata:
