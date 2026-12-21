@@ -38,8 +38,6 @@ VLOCT packages deterministic external attack surface mapping, a hybrid AI Asset 
 
 ## Screenshots
 
-> Place exported PNG captures in `docs/screenshots/` using the filenames below to render them inline.
-
 | Landing Page & Overview | Findings Inspector (4-Tier Evidence View) |
 | :---: | :---: |
 | ![VLOCT Landing Page](docs/screenshots/landing-page.png) | ![VLOCT Findings Inspector](docs/screenshots/findings-inspector.png) |
