@@ -23,6 +23,9 @@ export default {
           deep: "#1D4ED8",
         },
       },
+      backdropBlur: {
+        xs: "2px",
+      },
     },
   },
   plugins: [],

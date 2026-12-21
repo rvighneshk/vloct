@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   FindingDetail,
   FindingItem,
@@ -139,8 +140,10 @@ export const FindingsAndCoveragePage: React.FC<FindingsAndCoveragePageProps> = (
     }
   }, [selectedScanId, activeScan?.id, activeScan?.status, activeScan?.triage_status, loadScanData]);
 
+  const isModalOpen = Boolean(activeFinding || loadingDrawer);
+
   useEffect(() => {
-    if (!activeFinding && !loadingDrawer) return;
+    if (!isModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setActiveFinding(null);
@@ -148,7 +151,16 @@ export const FindingsAndCoveragePage: React.FC<FindingsAndCoveragePageProps> = (
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeFinding, loadingDrawer]);
+  }, [isModalOpen]);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isModalOpen]);
 
   const sortedFindings = useMemo(() => sortFindingsBySeverity(findings), [findings]);
 
@@ -512,21 +524,22 @@ export const FindingsAndCoveragePage: React.FC<FindingsAndCoveragePageProps> = (
         </div>
       )}
 
-      {/* Centered Findings Inspector Modal Dialog */}
-      {(activeFinding || loadingDrawer) && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={() => setActiveFinding(null)}
-        >
+      {/* Centered Findings Inspector Modal Dialog rendered via Portal to document.body */}
+      {isModalOpen &&
+        createPortal(
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Finding Details Inspector"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-white/10 bg-[#0B1220] shadow-2xl overflow-hidden"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 sm:p-6"
+            onClick={() => setActiveFinding(null)}
           >
-            {/* Sticky Header: Severity, Verification Status, CWE/CVE, Title, Endpoint, Check ID, Copy ID, Close */}
-            <div className="px-6 py-4 border-b border-white/10 bg-[#111827]/90 shrink-0 space-y-3">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Finding Details Inspector"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-white/10 bg-[#0B1220] shadow-2xl overflow-hidden"
+            >
+              {/* Sticky Header: Severity, Verification Status, CWE/CVE, Title, Endpoint, Check ID, Copy ID, Close */}
+              <div className="shrink-0 px-6 py-4 border-b border-white/10 bg-[#111827]/95 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -609,8 +622,8 @@ export const FindingsAndCoveragePage: React.FC<FindingsAndCoveragePageProps> = (
               )}
             </div>
 
-            {/* Scrollable Body: Tier 2 -> Tier 3 -> Tier 1 */}
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+              {/* Scrollable Body: Tier 2 -> Tier 3 -> Tier 1 */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
               {loadingDrawer || !activeFinding ? (
                 <div className="py-12 text-center text-sm text-slate-400">
                   Decrypting scan-scoped observation and regulatory metadata...
@@ -811,42 +824,43 @@ export const FindingsAndCoveragePage: React.FC<FindingsAndCoveragePageProps> = (
               )}
             </div>
 
-            {/* Sticky Footer: Tier 4 Compliance Sign-Off Status */}
-            {activeFinding && !loadingDrawer && (
-              <div className="shrink-0 border-t border-white/10 bg-[#111827]/95 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[#F8FAFC]">
-                    Tier 4: Compliance Sign-Off Status
+              {/* Sticky Footer: Tier 4 Compliance Sign-Off Status */}
+              {activeFinding && !loadingDrawer && (
+                <div className="shrink-0 border-t border-white/10 bg-[#111827]/95 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#F8FAFC]">
+                      Tier 4: Compliance Sign-Off Status
+                    </div>
+                    <div className="text-xs text-slate-300 mt-0.5">
+                      Human DPO / CISO review required; automated checks are non-conclusive.
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-300 mt-0.5">
-                    Human DPO / CISO review required; automated checks are non-conclusive.
-                  </div>
+                  <select
+                    aria-label="Tier 4: Compliance Sign-Off Status"
+                    value={activeFinding.human_review_status}
+                    onChange={(e) =>
+                      void handleReviewChange(
+                        activeFinding.id,
+                        e.target.value as
+                          | "pending"
+                          | "reviewed"
+                          | "accepted_risk"
+                          | "false_positive"
+                      )
+                    }
+                    className="rounded-md border border-white/[0.14] bg-[#0B1220] px-3 py-2 text-xs font-semibold text-[#F8FAFC] focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="pending">Pending Review</option>
+                    <option value="reviewed">Reviewed</option>
+                    <option value="accepted_risk">Accepted Risk</option>
+                    <option value="false_positive">False Positive</option>
+                  </select>
                 </div>
-                <select
-                  aria-label="Tier 4: Compliance Sign-Off Status"
-                  value={activeFinding.human_review_status}
-                  onChange={(e) =>
-                    void handleReviewChange(
-                      activeFinding.id,
-                      e.target.value as
-                        | "pending"
-                        | "reviewed"
-                        | "accepted_risk"
-                        | "false_positive"
-                    )
-                  }
-                  className="rounded-md border border-white/[0.14] bg-[#0B1220] px-3 py-2 text-xs font-semibold text-[#F8FAFC] focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="pending">Pending Review</option>
-                  <option value="reviewed">Reviewed</option>
-                  <option value="accepted_risk">Accepted Risk</option>
-                  <option value="false_positive">False Positive</option>
-                </select>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
