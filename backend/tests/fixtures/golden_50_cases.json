@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "description": "50-case golden verification set for Project Strata M4: secrets redaction, Malaysian PII redaction, HTTP banner prompt-injection escaping, strict finding_id/CVE validation, and Malaysian non-conclusive legal framing.",
+  "description": "50-case golden verification set for VLOCT M4: secrets redaction, Malaysian PII redaction, HTTP banner prompt-injection escaping, strict finding_id/CVE validation, and Malaysian non-conclusive legal framing.",
   "cases": [
     {
       "id": "G01",

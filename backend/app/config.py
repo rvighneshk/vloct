@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     VANTAGE_POINT: str = "demo"
     MAX_CONCURRENT_SCANS: int = 1
 
-    # Runtime API uses ONLY strata_app (NOBYPASSRLS)
+    # Runtime API uses ONLY vloct_app (NOBYPASSRLS)
     DATABASE_APP_URL: str
 
     JWT_SECRET_KEY: str

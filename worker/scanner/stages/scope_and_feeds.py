@@ -36,7 +36,7 @@ async def verify_scope_ownership(
         resolver.nameservers = [dns_host]
         resolver.port = int(dns_port_str)
         resolver.lifetime = 5.0
-        query_name = f"_strata-verify.{asset_or_domain}"
+        query_name = f"_vloct-verify.{asset_or_domain}"
         try:
             answers = resolver.resolve(query_name, "TXT")
             for rdata in answers:
@@ -51,7 +51,7 @@ async def verify_scope_ownership(
         pinned_ip = pinned_map.get(asset_or_domain.lower())
         if not pinned_ip:
             return False, f"No pinned IP resolved for {asset_or_domain}"
-        url = f"https://{pinned_ip}/.well-known/strata-verify.txt"
+        url = f"https://{pinned_ip}/.well-known/vloct-verify.txt"
         try:
             async with httpx.AsyncClient(
                 timeout=10.0,

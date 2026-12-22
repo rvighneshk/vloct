@@ -2,7 +2,7 @@ id: ai-gradio-config-exposure
 
 info:
   name: Exposed Gradio AI Web Interface Configuration
-  author: project-strata
+  author: vloct
   severity: medium
   description: >
     Detects an internet-exposed Gradio AI web UI via its unauthenticated /config

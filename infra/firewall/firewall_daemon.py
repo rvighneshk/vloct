@@ -78,7 +78,7 @@ FORWARDABLE_QTYPES = {
     DNS_QTYPE_CAA,
 }
 
-DNS_HELPER_PREFIXES = ("_dmarc.", "_mta-sts.", "_strata-verify.")
+DNS_HELPER_PREFIXES = ("_dmarc.", "_mta-sts.", "_vloct-verify.")
 
 
 def _normalize_host(hostname: str) -> str:

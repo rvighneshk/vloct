@@ -2,7 +2,7 @@ id: ai-ollama-unauth-api
 
 info:
   name: Unauthenticated Ollama LLM Inference API Exposure
-  author: project-strata
+  author: vloct
   severity: high
   description: >
     Detects an unauthenticated Ollama inference API exposing locally hosted LLM

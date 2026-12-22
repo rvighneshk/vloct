@@ -2,7 +2,7 @@ id: ai-langserve-openapi
 
 info:
   name: Exposed LangServe LLM Orchestration OpenAPI Specification
-  author: project-strata
+  author: vloct
   severity: medium
   description: >
     Detects an exposed LangServe / LangChain orchestration service publishing

@@ -1,4 +1,4 @@
-"""Idempotent demo tenant, user, and declared AI register seeder (executes strictly as strata_app)."""
+"""Idempotent demo tenant, user, and declared AI register seeder (executes strictly as vloct_app)."""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ async def seed_demo_data() -> None:
     print(
         "[seed_demo] Seeded Tenant Alpha (with 2 declared AI assets), Tenant Beta, and "
         f"check_catalog ({catalog_result['catalog_version']}, {catalog_result['checks_upserted']} checks) "
-        "idempotently via strata_app"
+        "idempotently via vloct_app"
     )
 
 

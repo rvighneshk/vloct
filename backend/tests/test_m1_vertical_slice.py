@@ -37,7 +37,7 @@ async def test_owner_free_runtime_and_rls_privilege_enforcement(api_client: http
     health = await api_client.get("/api/v1/healthz")
     assert health.status_code == 200
 
-    # 2. Connected DB role must be strata_app (NOSUPERUSER, NOBYPASSRLS)
+    # 2. Connected DB role must be vloct_app (NOSUPERUSER, NOBYPASSRLS)
     async with session_scope() as session:
         role_row = (
             await session.execute(
@@ -47,11 +47,11 @@ async def test_owner_free_runtime_and_rls_privilege_enforcement(api_client: http
                 )
             )
         ).one()
-        assert role_row[0] == "strata_app"
+        assert role_row[0] == "vloct_app"
         assert role_row[1] is False
         assert role_row[2] is False
 
-    # 3. strata_app must NOT be able to disable RLS on findings
+    # 3. vloct_app must NOT be able to disable RLS on findings
     with pytest.raises(DBAPIError) as exc_info:
         async with session_scope() as session:
             await session.execute(text("ALTER TABLE findings DISABLE ROW LEVEL SECURITY"))
@@ -197,7 +197,7 @@ async def test_end_to_end_demo_target_scan_rls_and_crypto(api_client: httpx.Asyn
         assert beta_findings_resp.status_code == 200
         assert beta_findings_resp.json() == []
 
-        # Direct PostgreSQL RLS check via strata_app
+        # Direct PostgreSQL RLS check via vloct_app
         async with session_scope() as session:
             # Without app.current_tenant_id set, RLS returns 0 rows
             no_ctx_rows = (await session.execute(select(Finding))).scalars().all()

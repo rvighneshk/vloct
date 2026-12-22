@@ -60,7 +60,7 @@ async def create_scope(
         asset_or_domain=normalized_domain,
         include_subdomains=payload.include_subdomains if not settings.DEMO_MODE else False,
         proof_method=payload.proof_method,
-        token=f"strata-verify-{secrets.token_hex(16)}",
+        token=f"vloct-verify-{secrets.token_hex(16)}",
         verification_status="verified" if auto_verified else "pending",
         verified_at=now if auto_verified else None,
         ttl_expires_at=now + dt.timedelta(hours=payload.ttl_hours),

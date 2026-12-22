@@ -136,7 +136,7 @@ async def test_offline_kev_epss_import_and_safety_guards(api_client: httpx.Async
     with pytest.raises(ValueError, match="exceeds maximum allowed size"):
         safe_decompress_if_gzip(oversized_gz, max_bytes=1024)
 
-    # 4. Upload offline KEV JSON + gzipped EPSS CSV via multipart endpoint (runs as strata_app)
+    # 4. Upload offline KEV JSON + gzipped EPSS CSV via multipart endpoint (runs as vloct_app)
     assert KEV_SAMPLE_PATH.is_file(), f"Missing {KEV_SAMPLE_PATH}"
     assert EPSS_SAMPLE_PATH.is_file(), f"Missing {EPSS_SAMPLE_PATH}"
     kev_bytes = KEV_SAMPLE_PATH.read_bytes()

@@ -12,7 +12,7 @@
 
 To eliminate DB credential leaks, SSRF from DB-connected services, DNS-rebinding/redirect scope escapes, cross-worker privilege escalation, and Docker port-publishing conflicts:
 
-1. **Owner Credentials Isolated to One-Shot `db-migrate`:** `DATABASE_OWNER_URL` (`strata_owner`) exists **only** in the ephemeral `db-migrate` container (`restart: "no"`), which runs `alembic upgrade head` and exits before `api` starts. Runtime `api` holds **only** `DATABASE_APP_URL` (`strata_app` with `NOBYPASSRLS`) and cannot disable or alter RLS policies.
+1. **Owner Credentials Isolated to One-Shot `db-migrate`:** `DATABASE_OWNER_URL` (`vloct_owner`) exists **only** in the ephemeral `db-migrate` container (`restart: "no"`), which runs `alembic upgrade head` and exits before `api` starts. Runtime `api` holds **only** `DATABASE_APP_URL` (`vloct_app` with `NOBYPASSRLS`) and cannot disable or alter RLS policies.
 2. **`api` Is 100% Air-Gapped (`internal: true` Only):** `api` attaches only to `db-net` (`internal: true`) and `control-net` (`internal: true`), publishes **no** host ports, and initiates **zero** outbound internet requests. External network operations (`dns_txt` proof, `file_challenge` proof, and `connected`-mode CISA KEV / EPSS sync) execute as jobs on `scanner-worker` behind `scan-firewall`.
 3. **Per-Job `/32` IP Allowlist & Loopback Pinning DNS (`scan-firewall`):** `scan-firewall` (`CAP_NET_ADMIN` only, `read_only: true`, `/tmp` + `/run` `tmpfs`) shares its network namespace with `scanner-worker` (`UID 10001`, `cap_drop: [ALL]`). Rather than permitting TCP to arbitrary public IPs in `connected` mode, `scan-firewall` routes target traffic through a dynamic `SCAN_ALLOWLIST` chain (default `DROP`) + a loopback pinning DNS responder (`127.0.0.1:5353`) driven only by `FIREWALL_HMAC_SECRET`-signed job grants from `api`. Direct UDP/TCP `:53` egress from `UID 10001` is dropped by netfilter, preventing DNS rebinding and third-party redirect escapes.
 4. **Split Worker Credentials & Air-Gapped Default Triage:** `scanner-worker` holds `SCANNER_API_TOKEN` (scoped solely to `/internal/v1/worker/*`), while `triage-worker` holds `TRIAGE_API_TOKEN` (scoped solely to `/internal/v1/triage/*`). By default (`LLM_MOCK_MODE=true`), `triage-worker` sits **only** on `control-net` (`internal: true`) with zero internet/LAN/IMDS access; external Sovereign LLM egress requires the explicit `docker-compose.sovereign-llm.yml` override with a dedicated `/32`-pinned `triage-firewall`.
@@ -22,8 +22,8 @@ To eliminate DB credential leaks, SSRF from DB-connected services, DNS-rebinding
 flowchart LR
     subgraph Host["8 GB Dev Host (WSL2 ~4 GB Default VM)"]
         Web["web (nginx-unprivileged:1.27-alpine)\n96m cap | 127.0.0.1:8080 -> :8080"]
-        API["api (FastAPI / strata_app NOBYPASSRLS)\n320m cap | 172.28.0.10 & 172.28.1.10\nNO owner creds | NO internet"]
-        Migrate["db-migrate (one-shot alembic)\n192m cap | strata_owner | exits 0"]
+        API["api (FastAPI / vloct_app NOBYPASSRLS)\n320m cap | 172.28.0.10 & 172.28.1.10\nNO owner creds | NO internet"]
+        Migrate["db-migrate (one-shot alembic)\n192m cap | vloct_owner | exits 0"]
         DB[("db (PostgreSQL 16.6)\n384m cap | 172.28.0.5\nFORCE RLS + SKIP LOCKED")]
         Triage["triage-worker (UID 10002)\n160m cap | TRIAGE_API_TOKEN\ncontrol-net ONLY (air-gapped default)"]
         Test["test-runner (one-shot pytest)\n256m cap | profile: test"]
@@ -36,7 +36,7 @@ flowchart LR
 
     Web -->|"edge-net (127.0.0.1:8080)"| Web
     Web -->|"control-net (internal: true)"| API
-    Test -.->|"control-net + db-net (strata_app)"| API
+    Test -.->|"control-net + db-net (vloct_app)"| API
     Migrate -.->|"db-net (one-shot DDL)"| DB
     API -->|"db-net (internal: true)"| DB
     Triage -->|"control-net (/internal/v1/triage/*)"| API
@@ -72,12 +72,12 @@ On an 8 GB Windows host, WSL2 defaults to **50% of host RAM (~4.0 GB total VM me
 | `demo-target` *(demo)* | Demo profile | `bkimminich/juice-shop:v17.1.1` | **`496m`** | ~185 MB / ~350 MB | `NODE_OPTIONS=--max-old-space-size=320`, `NODE_ENV=unsafe` |
 | **Always-On Total** | **All 7 active** | — | **`2,464m` (~2.41 GB)** | **~462 MB / ~1.24 GB** | **Fits comfortably inside WSL2's ~3.5 GB usable (~4.0 GB total) VM** |
 | `db-migrate` | One-shot init | Reuses `api` image | `192m` | — / ~95 MB | Runs `alembic upgrade head` and exits `0` **before** `api` starts |
-| `test-runner` | One-shot test | Reuses `api` image | `256m` | — / ~130 MB | `profiles: ["test"]`; executes `pytest` against `api` + `db` (`strata_app`) and exits |
+| `test-runner` | One-shot test | Reuses `api` image | `256m` | — / ~130 MB | `profiles: ["test"]`; executes `pytest` against `api` + `db` (`vloct_app`) and exits |
 
 ### 1.3 Complete Repository Layout (Milestones 1–4)
 
 ```text
-project-strata/
+vloct/
 ├── .gitattributes                           # [M1] Enforces LF line endings across all scripts/Dockerfiles/YAML/SQL
 ├── .gitignore                               # [M1]
 ├── .env.example                             # [M1]
@@ -92,7 +92,7 @@ project-strata/
 ├── infra/
 │   ├── db/
 │   │   ├── Dockerfile.db                    # [M1] postgres:16.6-alpine + tr -d '\r' CRLF-proof init script copy
-│   │   └── 01_init_roles.sh                 # [M1] Creates strata_owner & strata_app + GRANT CREATE + ALTER DEFAULT PRIVILEGES
+│   │   └── 01_init_roles.sh                 # [M1] Creates vloct_owner & vloct_app + GRANT CREATE + ALTER DEFAULT PRIVILEGES
 │   └── firewall/
 │       ├── Dockerfile.firewall              # [M1] python:3.12.8-alpine3.20 + iptables + iptables-legacy + tr -d '\r'
 │       ├── firewall-init.sh                 # [M1] Base OUTPUT lockdown + SCAN_ALLOWLIST chain + starts firewall_daemon.py
@@ -112,9 +112,9 @@ project-strata/
 │   │   ├── __init__.py
 │   │   ├── main.py                          # [M1] FastAPI entrypoint + 2 MB internal body cap middleware
 │   │   ├── config.py                        # [M1] Runtime settings (DATABASE_APP_URL ONLY; refuses DATABASE_OWNER_URL)
-│   │   ├── seed_demo.py                     # [M1] Seeds Tenant Alpha & Tenant Beta via strata_app
+│   │   ├── seed_demo.py                     # [M1] Seeds Tenant Alpha & Tenant Beta via vloct_app
 │   │   ├── db/
-│   │   │   ├── session.py                   # [M1] AsyncEngine (strata_app) + parameterized set_config() helpers
+│   │   │   ├── session.py                   # [M1] AsyncEngine (vloct_app) + parameterized set_config() helpers
 │   │   │   └── models.py                    # [M1-M4] SQLAlchemy 2.0 typed models
 │   │   ├── security/
 │   │   │   ├── auth.py                      # [M1] JWT bearer auth (admin, auditor) + Argon2id hashing
@@ -222,16 +222,16 @@ VANTAGE_POINT=demo                           # connected | offline_import | demo
 MAX_CONCURRENT_SCANS=1                       # Keep at 1 on 8 GB dev hosts
 
 # --- PostgreSQL 16 Credentials ---
-POSTGRES_DB=strata
+POSTGRES_DB=vloct
 POSTGRES_SUPER_PASSWORD=local_super_change_me
-POSTGRES_OWNER_USER=strata_owner
+POSTGRES_OWNER_USER=vloct_owner
 POSTGRES_OWNER_PASSWORD=local_owner_change_me
-POSTGRES_APP_USER=strata_app
+POSTGRES_APP_USER=vloct_app
 POSTGRES_APP_PASSWORD=local_app_change_me
 # Used ONLY by one-shot db-migrate (NEVER mounted into api, scanner-worker, triage-worker, or web)
-DATABASE_OWNER_URL=postgresql+asyncpg://strata_owner:local_owner_change_me@db:5432/strata
+DATABASE_OWNER_URL=postgresql+asyncpg://vloct_owner:local_owner_change_me@db:5432/vloct
 # Used by runtime api & one-shot test-runner (NOSUPERUSER NOBYPASSRLS)
-DATABASE_APP_URL=postgresql+asyncpg://strata_app:local_app_change_me@db:5432/strata
+DATABASE_APP_URL=postgresql+asyncpg://vloct_app:local_app_change_me@db:5432/vloct
 
 # --- Control Plane Auth, Split Worker Tokens & Firewall Grant Secret ---
 JWT_SECRET_KEY=dev_jwt_secret_replace_with_32_byte_hex_in_prod_0123456789abcdef
@@ -303,7 +303,7 @@ To prevent Windows `CRLF` checkout corruption and satisfy PostgreSQL 15/16 `publ
           GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${POSTGRES_APP_USER};
   EOSQL
   ```
-* **Runtime Enforcement:** `db-migrate` connects as `strata_owner` (owning all tables created across M1–M4 so `ALTER DEFAULT PRIVILEGES FOR ROLE strata_owner` automatically grants DML to `strata_app`), then terminates. `api` connects exclusively as `strata_app` (`NOBYPASSRLS`) and sets transaction-local context via parameterized `SELECT set_config('app.current_tenant_id', :tenant_id, true)`.
+* **Runtime Enforcement:** `db-migrate` connects as `vloct_owner` (owning all tables created across M1–M4 so `ALTER DEFAULT PRIVILEGES FOR ROLE vloct_owner` automatically grants DML to `vloct_app`), then terminates. `api` connects exclusively as `vloct_app` (`NOBYPASSRLS`) and sets transaction-local context via parameterized `SELECT set_config('app.current_tenant_id', :tenant_id, true)`.
 
 ### 2.2 Complete SQLAlchemy 2.0 & PostgreSQL 16 Data Model Specification
 
@@ -435,7 +435,7 @@ Every tenant table enforces `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECUR
 * **`firewall_daemon.py` (Python stdlib only, ~18 MB RSS, writes `/tmp/firewall_ready` once listeners bind):**
   * **`127.0.0.1:9900` (`POST /allowlist/activate` & `POST /allowlist/clear`):** Accepts `firewall_grant_token` (HMAC-SHA256 signed by `api` with `FIREWALL_HMAC_SECRET`, encoding `job_id`, `job_type`, `phase`, `authorized_domains`, `exp`). `scanner-worker` does **not** possess `FIREWALL_HMAC_SECRET`.
     * Verifies HMAC + expiry, validates that every requested hostname satisfies strict label-boundary matching against `authorized_domains` (or pinned CISA/FIRST feed domains for `job_type='feed_sync'`, or curated passive CT domains during the 15-second `phase='passive_ct'`), resolves A records once via `127.0.0.11:53` (rejecting any private/IMDS/CGNAT/bridge IP when `DEMO_MODE=false`), flushes `SCAN_ALLOWLIST`, inserts exact `-d <verified_ip>/32 -p tcp -j ACCEPT` rules into `SCAN_ALLOWLIST`, freezes `(hostname -> verified_ip)` in memory, and auto-flushes `SCAN_ALLOWLIST` on `/allowlist/clear` or `exp`.
-  * **`127.0.0.1:5353` (Loopback Authoritative Pinning DNS Responder):** Answers DNS queries from `scanner-worker` (`dnsx`, `httpx`, `nuclei`, `checkdmarc`): returns the frozen `verified_ip` for allowlisted hostnames (or resolves `demo-target -> 172.28.3.10` in `DEMO_MODE=true`), forwards TXT/MX/NS/CAA/CNAME queries strictly for in-scope `authorized_domains` (and `_dmarc.`/`_mta-sts.`/`_strata-verify.` subdomains), and returns `REFUSED` for every out-of-scope domain.
+  * **`127.0.0.1:5353` (Loopback Authoritative Pinning DNS Responder):** Answers DNS queries from `scanner-worker` (`dnsx`, `httpx`, `nuclei`, `checkdmarc`): returns the frozen `verified_ip` for allowlisted hostnames (or resolves `demo-target -> 172.28.3.10` in `DEMO_MODE=true`), forwards TXT/MX/NS/CAA/CNAME queries strictly for in-scope `authorized_domains` (and `_dmarc.`/`_mta-sts.`/`_vloct-verify.` subdomains), and returns `REFUSED` for every out-of-scope domain.
 
 ### 3.2 Complete `docker-compose.yml` (8 GB Host Safe + Split Tokens + One-Shot `db-migrate` & `test-runner`)
 
@@ -447,11 +447,11 @@ services:
       dockerfile: Dockerfile.db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-strata}
+      POSTGRES_DB: ${POSTGRES_DB:-vloct}
       POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD}
-      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-strata_owner}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-vloct_owner}
       POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
-      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-strata_app}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-vloct_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
     command:
       - "postgres"
@@ -480,7 +480,7 @@ services:
           cpus: "1.0"
           memory: 384M
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_APP_USER:-strata_app} -d ${POSTGRES_DB:-strata}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_APP_USER:-vloct_app} -d ${POSTGRES_DB:-vloct}"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -489,7 +489,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile.api
-    image: strata-api:local
+    image: vloct-api:local
     restart: "no"
     depends_on:
       db:
@@ -513,7 +513,7 @@ services:
     memswap_limit: 192m
 
   api:
-    image: strata-api:local
+    image: vloct-api:local
     build:
       context: .
       dockerfile: backend/Dockerfile.api
@@ -747,7 +747,7 @@ services:
 
   # Ephemeral pytest container so tests never share api's 320m cgroup with uvicorn
   test-runner:
-    image: strata-api:local
+    image: vloct-api:local
     profiles: ["test"]
     restart: "no"
     depends_on:
@@ -880,7 +880,7 @@ ENTRYPOINT ["python", "-m", "scanner.main"]
 ### Milestone 1 — Thin Vertical Slice (Demoable End-to-End)
 
 #### M1 Goal
-Stand up the hardened Docker Compose topology (`db`, one-shot `db-migrate`, air-gapped `api` running strictly as `strata_app`, `scan-firewall` with `SCAN_ALLOWLIST` + `127.0.0.1:5353` pinned DNS, zero-DB-cred `scanner-worker`, `demo-target`, and `test-runner`), `scope_authorization` (including worker-delegated `dns_txt` / `file_challenge` verification jobs), sequential `httpx` + `nuclei` execution against `demo-target` (`DEMO_MODE=true`), split `Finding` / `FindingObservation` (AES-256-GCM AAD encrypted + SHA-256 hashed), `ToolRun` coverage logging, and JSON summary output.
+Stand up the hardened Docker Compose topology (`db`, one-shot `db-migrate`, air-gapped `api` running strictly as `vloct_app`, `scan-firewall` with `SCAN_ALLOWLIST` + `127.0.0.1:5353` pinned DNS, zero-DB-cred `scanner-worker`, `demo-target`, and `test-runner`), `scope_authorization` (including worker-delegated `dns_txt` / `file_challenge` verification jobs), sequential `httpx` + `nuclei` execution against `demo-target` (`DEMO_MODE=true`), split `Finding` / `FindingObservation` (AES-256-GCM AAD encrypted + SHA-256 hashed), `ToolRun` coverage logging, and JSON summary output.
 
 #### M1 Files to Create
 1. **Root & Infrastructure:**
@@ -938,7 +938,7 @@ Before executing stages, `scanner-worker` writes `/tmp/pinned_resolvers.txt` con
   ```
 
 #### M1 Verification Plan (Sequential Docker Build + Ephemeral `test-runner`)
-1. Build images **sequentially** (preventing parallel build spikes inside WSL2's ~4 GB VM), then start the `demo` profile (which automatically runs one-shot `db-migrate` as `strata_owner` before starting `api` as `strata_app`):
+1. Build images **sequentially** (preventing parallel build spikes inside WSL2's ~4 GB VM), then start the `demo` profile (which automatically runs one-shot `db-migrate` as `vloct_owner` before starting `api` as `vloct_app`):
    ```powershell
    docker compose build db
    docker compose build api
@@ -946,13 +946,13 @@ Before executing stages, `scanner-worker` writes `/tmp/pinned_resolvers.txt` con
    docker compose build scanner-worker
    docker compose --profile demo up -d
    ```
-2. Seed demo tenants using `test-runner` (`strata_app`) and execute the M1 test suite:
+2. Seed demo tenants using `test-runner` (`vloct_app`) and execute the M1 test suite:
    ```powershell
    docker compose --profile test run --rm test-runner python -m app.seed_demo
    docker compose --profile test run --rm test-runner pytest -o cache_dir=/tmp/pytest_cache tests/test_m1_vertical_slice.py -v
    ```
    * **Assertions verified by `test_m1_vertical_slice.py`:**
-     1. **Owner-Free Runtime & RLS Enforcement:** `api` holds no `DATABASE_OWNER_URL`, connects as `strata_app`, fails `ALTER TABLE findings DISABLE ROW LEVEL SECURITY` with `InsufficientPrivilegeError`, and completely isolates `Tenant Alpha` from `Tenant Beta`.
+     1. **Owner-Free Runtime & RLS Enforcement:** `api` holds no `DATABASE_OWNER_URL`, connects as `vloct_app`, fails `ALTER TABLE findings DISABLE ROW LEVEL SECURITY` with `InsufficientPrivilegeError`, and completely isolates `Tenant Alpha` from `Tenant Beta`.
      2. **Split Token & Firewall Enforcement:** `TRIAGE_API_TOKEN` is rejected (`403`) on `/internal/v1/worker/*`; `scanner-worker` runs as `UID 10001` with `CapEff=0`, `read_only` rootfs, zero DB env vars, blocked direct `:53` UDP/TCP egress, and blocked access to `db:5432`, `169.254.169.254`, and un-allowlisted IPs.
      3. **Live `demo-target` Scan & Crypto Integrity:** End-to-end scan on `demo-target` completes, records `ToolRun` coverage for `httpx` and `nuclei`, persists canonical `Asset` + `Finding` + AES-256-GCM AAD `FindingObservation` (`v1:` prefix + matching `evidence_sha256_hash`), and passes stale-lease reaper tests.
 
@@ -994,7 +994,7 @@ Expand `scanner-worker` with pre-built official binaries for `subfinder`, `dnsx`
    ```
    * **Assertions verified by `test_m2_full_engine.py`:**
      1. All 7 binaries (`subfinder`, `dnsx`, `cdncheck`, `naabu -s c`, `tlsx`, `httpx`, `nuclei`) run cleanly as `UID 10001` with `cap_drop: [ALL]` and peak container memory stays well under `960m`.
-     2. Offline KEV + EPSS import populates `kev_catalog` and `epss_scores` (`strata_app` granted automatically via `ALTER DEFAULT PRIVILEGES`), stamps `Scan.enrichment_as_of`, and enriches CVE findings with `kev_date_added`, `epss_score`, and `severity_source='kev_override'`.
+     2. Offline KEV + EPSS import populates `kev_catalog` and `epss_scores` (`vloct_app` granted automatically via `ALTER DEFAULT PRIVILEGES`), stamps `Scan.enrichment_as_of`, and enriches CVE findings with `kev_date_added`, `epss_score`, and `severity_source='kev_override'`.
      3. Sequential `demo-target` scan logs `ToolRun` coverage across all stages (using canonical `SkipReason` values `mode_passive_recon_disabled`, `non_fqdn_demo_host`, and `cdn_waf_third_party_skipped`), deduplicates repeated scans onto identical `Finding.id`s, and never falsely auto-closes skipped targets.
 
 ---

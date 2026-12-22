@@ -1,7 +1,7 @@
 FROM python:3.12.8-slim-bookworm
 
-RUN groupadd -g 10000 strata && \
-    useradd -u 10000 -g strata -d /tmp -s /sbin/nologin strata
+RUN groupadd -g 10000 vloct && \
+    useradd -u 10000 -g vloct -d /tmp -s /sbin/nologin vloct
 
 WORKDIR /app
 

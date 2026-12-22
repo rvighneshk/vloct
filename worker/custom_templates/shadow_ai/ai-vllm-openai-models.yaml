@@ -2,7 +2,7 @@ id: ai-vllm-openai-models
 
 info:
   name: Unauthenticated vLLM OpenAI-Compatible Inference Endpoint Exposure
-  author: project-strata
+  author: vloct
   severity: high
   description: >
     Detects an unauthenticated vLLM OpenAI-compatible model listing endpoint

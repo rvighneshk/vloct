@@ -2,7 +2,7 @@ id: ai-qdrant-collections-unauth
 
 info:
   name: Unauthenticated Qdrant Vector Database Collections Exposure
-  author: project-strata
+  author: vloct
   severity: high
   description: >
     Detects an unauthenticated Qdrant vector database API exposing vector

@@ -2,7 +2,7 @@ id: juice-shop-surface-version
 
 info:
   name: OWASP Juice Shop Application Version Disclosure (Demo Target)
-  author: project-strata
+  author: vloct
   severity: info
   description: >
     Detects the unauthenticated OWASP Juice Shop application version endpoint on the

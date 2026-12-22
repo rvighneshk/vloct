@@ -34,7 +34,7 @@ VLOCT packages deterministic external attack surface mapping, a hybrid AI Asset 
 | Cryptographic Evidence & Coverage Ledger | Canonical JSON evidence is encrypted at rest with AES-GCM (versioned keyring via `EVIDENCE_ENCRYPTION_KEYS`, AAD bound to `tenant_id`, `scan_id`, and `finding_id`) and hashed with SHA-256. Offline CISA KEV and EPSS feeds enrich findings, and every scan records a mandatory `ToolRun` Coverage and Not-Assessed ledger so skipped, unreachable, or CDN-fronted assets are explicitly documented. |
 | Hybrid AI Asset Governance Register | Reconciles auto-discovered external Shadow AI exposures (`inference`, `vector_db`, `orchestration`, `ui`) with manually declared or CSV-imported internal and SaaS AI systems (`saas_llm`), tracking business owner, technical owner, hosting location, data classification, approved use case, and governance status. |
 | Zero-LLM Default + Optional Sovereign Triage | Generates complete deterministic HTML and JSON audit packs with zero AI runtime dependencies by default (`LLM_MOCK_MODE=true`). An opt-in `triage-worker` with `docker-compose.sovereign-llm.yml` connects to a customer-hosted OpenAI-compatible gateway over a `/32`-pinned `triage-firewall`, enforcing secret/PII redaction, prompt-injection boundaries, and fail-closed schema validation. |
-| Multi-Tenant PostgreSQL Forced RLS | Strict tenant boundaries enforced inside PostgreSQL 16 via forced Row-Level Security (RLS) and split database roles (`strata_owner` restricted to one-shot `db-migrate`; `strata_app` with `NOSUPERUSER NOBYPASSRLS` for runtime `api` and `test-runner`). |
+| Multi-Tenant PostgreSQL Forced RLS | Strict tenant boundaries enforced inside PostgreSQL 16 via forced Row-Level Security (RLS) and split database roles (`vloct_owner` restricted to one-shot `db-migrate`; `vloct_app` with `NOSUPERUSER NOBYPASSRLS` for runtime `api` and `test-runner`). |
 
 ## Screenshots
 
@@ -50,12 +50,10 @@ VLOCT uses five isolated Docker bridge networks (`db-net`, `control-net`, `scan-
 
 | Domain | Controls Enforced |
 | --- | --- |
-| Database & Tenancy | PostgreSQL 16.6 (`db-net`, `internal: true`) with forced RLS on tenant-scoped tables. `api` refuses startup if `DATABASE_OWNER_URL` is present and runs strictly as `strata_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`). Only the one-shot `db-migrate` container executes Alembic migrations as `strata_owner`. |
+| Database & Tenancy | PostgreSQL 16.6 (`db-net`, `internal: true`) with forced RLS on tenant-scoped tables. `api` refuses startup if `DATABASE_OWNER_URL` is present and runs strictly as `vloct_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`). Only the one-shot `db-migrate` container executes Alembic migrations as `vloct_owner`. |
 | Scanner Isolation | `scanner-worker` holds zero PostgreSQL credentials and shares `scan-firewall`'s network namespace (`network_mode: "service:scan-firewall"`). `scan-firewall` enforces default-deny egress blocking RFC1918, link-local (`169.254.169.254`), and Docker bridge ranges, allowing only HMAC-signed per-job grants (`FIREWALL_HMAC_SECRET`). All tools run as UID `10001`, read-only rootfs, `cap_drop: [ALL]`, `no-new-privileges:true`, no `shell=True`, and TCP connect port scanning (`naabu -s c`). |
 | Web & API Hardening | Unprivileged Nginx (`nginxinc/nginx-unprivileged:1.27-alpine`, UID `101`, read-only rootfs) binds exclusively to `127.0.0.1:8080` with strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer` headers. FastAPI enforces Argon2 password hashing (`pwdlib[argon2]`), HS256 JWT user auth (`admin` and `auditor` roles), split worker bearer tokens (`SCANNER_API_TOKEN`, `TRIAGE_API_TOKEN`), short-lived HMAC lease tokens (`WORKER_HMAC_SECRET`), and a 2 MiB body size cap on `/internal/*` routes. |
 | Evidence Integrity | Every technical finding stores canonicalized JSON encrypted with AES-GCM (`EVIDENCE_ENCRYPTION_KEYS`) and bound via AAD (`tenant_id|scan_id|finding_id`), paired with a SHA-256 digest verified during report export. `triage-worker` is air-gapped on `control-net` by default; external sovereign LLM egress requires explicit opt-in via `docker-compose.sovereign-llm.yml`. |
-
-> **Internal Naming Note:** All user-facing UI surfaces, API metadata, and audit reports use **VLOCT**. Internal PostgreSQL database (`strata`), role (`strata_owner`, `strata_app`), local API image (`strata-api:local`), and Alembic migration identifiers intentionally retain `strata` in v1.0 to preserve Row-Level Security (RLS) policy and migration stability.
 
 ## Malaysian Regulatory Reference Partitioning
 
@@ -114,7 +112,7 @@ docker compose run --rm db-migrate
 
 ### 3. Seed the Regulatory Catalog and Demo Tenants
 
-Seed `check_catalog` (`catalog/malaysia_regulatory_v1.yaml`), two isolated demo tenants, four demo users, and two sample declared AI assets in Tenant Alpha idempotently via `strata_app`:
+Seed `check_catalog` (`catalog/malaysia_regulatory_v1.yaml`), two isolated demo tenants, four demo users, and two sample declared AI assets in Tenant Alpha idempotently via `vloct_app`:
 
 ```bash
 docker compose exec api python -m app.seed_demo

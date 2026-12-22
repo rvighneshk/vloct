@@ -1,3 +1,5 @@
+name: vloct
+
 services:
   db:
     build:
@@ -5,11 +7,11 @@ services:
       dockerfile: Dockerfile.db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-strata}
+      POSTGRES_DB: ${POSTGRES_DB:-vloct}
       POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD}
-      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-strata_owner}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-vloct_owner}
       POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
-      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-strata_app}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-vloct_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
     command:
       - "postgres"
@@ -38,7 +40,7 @@ services:
           cpus: "1.0"
           memory: 384M
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_APP_USER:-strata_app} -d ${POSTGRES_DB:-strata}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_APP_USER:-vloct_app} -d ${POSTGRES_DB:-vloct}"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -47,7 +49,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile.api
-    image: strata-api:local
+    image: vloct-api:local
     restart: "no"
     depends_on:
       db:
@@ -71,7 +73,7 @@ services:
     memswap_limit: 192m
 
   api:
-    image: strata-api:local
+    image: vloct-api:local
     build:
       context: .
       dockerfile: backend/Dockerfile.api
@@ -340,7 +342,7 @@ services:
 
   # Ephemeral pytest container so tests never share api's 320m cgroup with uvicorn
   test-runner:
-    image: strata-api:local
+    image: vloct-api:local
     profiles: ["test"]
     restart: "no"
     depends_on:
